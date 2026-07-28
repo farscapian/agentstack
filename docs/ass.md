@@ -91,13 +91,22 @@ Session clones are matched by `origin` URL so repos cannot cross-contaminate. Ha
 
 `ass sync` refuses to run while long-running tools are active on the canonical local repo (local-sync updates its working tree via `receive.denyCurrentBranch = updateInstead`):
 
+**Config-driven (any project):** set `ACTIVE_GUARD_PGREP` in your `.agentstartstack.env` to a `pgrep` pattern matching your long-running tool. `ass sync` blocks whenever a process matches. No code edit needed. Example:
+
+```sh
+# .agentstartstack.env
+ACTIVE_GUARD_PGREP=myproject (build|flash)
+```
+
+**Built-in fallbacks** (upstream author's projects, still honored when no `ACTIVE_GUARD_PGREP` is set):
+
 | Repo | Blocks while |
 |------|----------------|
 | iotstack | `iotstack` / `iotstack.sh` running |
 | printstack | `printstack` / `printstack.sh` running |
 | wrtstack | `wrtstack (build|flash)` running |
 
-To add a guard for a new project, extend `_ass_guard_active_sessions` in `scripts/lib/ass-aliases.sh` (see Source below).
+Prefer `ACTIVE_GUARD_PGREP` over editing `_ass_guard_active_sessions` in `scripts/lib/ass-aliases.sh`.
 
 ## Workflow
 

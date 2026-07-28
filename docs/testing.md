@@ -14,6 +14,16 @@ bash -n script1.sh script2.sh
 find . -name "*.sh" -type f ! -path "./.git/*" ! -path "./docs/*" -print0 | xargs -0 shellcheck -x
 ```
 
+### Unit tests (bats-core)
+
+The template repo's helper library is covered by a [bats-core](https://github.com/bats-core/bats-core) suite under `tests/`. Install (`brew install bats-core`) and run:
+
+```bash
+bats tests/
+```
+
+Pure, cross-platform helpers (`portable.sh`: mtime/pid-cwd/epoch/sed, the bash>=4.3 resolver, rc-target selection, owner/repo + env-value parsing) and the config-driven guard are unit-tested here. Add a test alongside any new helper.
+
 ### Git hygiene
 
 - [ ] No `.env` files staged in `git status`
