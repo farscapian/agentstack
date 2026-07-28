@@ -12,6 +12,65 @@
 [ -n "${_ASS_PORTABLE_SOURCED:-}" ] && return 0
 _ASS_PORTABLE_SOURCED=1
 
+# --- bash >= 4.3 resolver / enforcer ----------------------------------------
+# ass uses bash 4.3+ features (mapfile, ${var,,}, declare -A, local -n namerefs)
+# that the macOS system bash (3.2) lacks. These helpers find and enforce a new
+# enough interpreter. They MUST stay 3.2 safe (they run under the old shell).
+
+# True if $1 is an executable bash reporting version >= 4.3.
+_ass_bash_ok() {
+  [ -x "$1" ] || return 1
+  local v
+  v=$("$1" -c 'printf "%s.%s" "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}"' 2>/dev/null) || return 1
+  case "$v" in
+    4.[3-9] | 4.[1-9][0-9] | [5-9].* | [1-9][0-9].*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Echo the path to a bash >= 4.3, or return non-zero if none is found. Order:
+# $AGENTSTARTSTACK_BASH, bash on PATH, then common Homebrew locations
+# (overridable via ASS_BASH_CANDIDATES, colon-separated, mainly for tests).
+_ass_resolve_bash() {
+  local cand candidates
+  if [ -n "${AGENTSTARTSTACK_BASH:-}" ] && _ass_bash_ok "${AGENTSTARTSTACK_BASH}"; then
+    printf '%s\n' "${AGENTSTARTSTACK_BASH}"
+    return 0
+  fi
+  cand=$(command -v bash 2>/dev/null) \
+    && _ass_bash_ok "$cand" \
+    && { printf '%s\n' "$cand"; return 0; }
+  candidates="${ASS_BASH_CANDIDATES-/opt/homebrew/bin/bash:/usr/local/bin/bash}"
+  local IFS=:
+  for cand in $candidates; do
+    [ -n "$cand" ] || continue
+    _ass_bash_ok "$cand" && { printf '%s\n' "$cand"; return 0; }
+  done
+  return 1
+}
+
+# Print an actionable error to stderr when no bash >= 4.3 is available.
+_ass_die_no_bash4() {
+  {
+    printf 'ass: requires bash >= 4.3 (this shell is %s).\n' "${BASH_VERSION:-unknown}"
+    printf '     macOS ships an old bash; install a modern one:\n'
+    printf '         brew install bash\n'
+    printf '     then re-run:  ./setup.sh\n'
+    printf '     or point ass at one:  export AGENTSTARTSTACK_BASH=/path/to/bash\n'
+  } >&2
+}
+
+# Entry-point guard: if the running shell is older than 4.3, re-exec the script
+# under a resolved bash >= 4.3; die with guidance if none exists. Call FIRST in
+# each entry point, before any bash-4 syntax: _ass_require_bash43 "$0" "$@".
+_ass_require_bash43() {
+  if [ "${BASH_VERSINFO:-0}" -ge 5 ]; then return 0; fi
+  if [ "${BASH_VERSINFO:-0}" -eq 4 ] && [ "${BASH_VERSINFO[1]:-0}" -ge 3 ]; then return 0; fi
+  local resolved
+  resolved=$(_ass_resolve_bash) || { _ass_die_no_bash4; exit 1; }
+  exec "$resolved" "$@"
+}
+
 # mtime of a path in epoch seconds. GNU `stat -c %Y` first, BSD `stat -f %m`
 # fallback, 0 when the path is missing/unreadable. Always exits 0 so callers can
 # use the value directly (matches the old inline `... || echo 0` behavior).

@@ -11,6 +11,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Cross-platform helpers + bash>=4.3 enforcement (re-exec under a newer bash on
+# macOS, whose system bash is 3.2). MUST run before any bash-4 syntax.
+# shellcheck source=lib/portable.sh
+source "${SCRIPT_DIR}/lib/portable.sh"
+_ass_require_bash43 "$0" "$@"
 # shellcheck source=lib/session-clones.sh
 source "${SCRIPT_DIR}/lib/session-clones.sh"
 ASS_CLI="${SCRIPT_DIR}/ass.sh"
@@ -114,6 +119,12 @@ resolve_ass_cli() {
 ASS_CLI_PATH="$(resolve_ass_cli || true)"
 [[ -n "$ASS_CLI_PATH" ]] || err "Cannot resolve ass.sh from a non-clone checkout. Run from canonical agentstartstack or set AGENTSTARTSTACK_PROJECT_ROOTS."
 
+# Interpreter for the ass wrapper: a bash >= 4.3. We reached here past the
+# _ass_require_bash43 guard, so one exists; bake its path so the wrapper never
+# falls back to the macOS system bash (3.2).
+ASS_BASH_PATH="$(_ass_resolve_bash || true)"
+[[ -n "$ASS_BASH_PATH" ]] || err "No bash >= 4.3 found. Install one: brew install bash"
+
 tmp="$(mktemp "${TMPDIR:-/tmp}/ass-cli.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
 
@@ -127,7 +138,10 @@ trap 'rm -f "$tmp"' EXIT
     printf '%s\n' "export AGENTSTARTSTACK_PROJECT_ROOTS"
   fi
   printf '%s\n' ": \"\${AGENTSTARTSTACK_ASS_CLI:=$ASS_CLI_PATH}\""
-  printf '%s\n' "ass() { bash \"\${AGENTSTARTSTACK_ASS_CLI}\" \"\$@\"; }"
+  printf '%s\n' "# Interpreter for ass: a bash >= 4.3 (macOS system bash is 3.2)."
+  printf '%s\n' ": \"\${AGENTSTARTSTACK_BASH:=$ASS_BASH_PATH}\""
+  printf '%s\n' "export AGENTSTARTSTACK_BASH"
+  printf '%s\n' "ass() { \"\${AGENTSTARTSTACK_BASH:-bash}\" \"\${AGENTSTARTSTACK_ASS_CLI}\" \"\$@\"; }"
   printf '%s\n' "$END_MARK"
 } > "$tmp"
 

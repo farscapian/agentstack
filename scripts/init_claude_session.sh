@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # init_claude_session.sh -- Claude Code session sync (AI git workflow step 1) and agent tips
 #
 # Usage (from host project):
@@ -9,6 +9,12 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Cross-platform helpers + bash>=4.3 enforcement (re-exec under a newer bash on
+# macOS, whose system bash is 3.2). MUST run before any bash-4 syntax.
+# shellcheck source=lib/portable.sh
+source "${SCRIPT_DIR}/lib/portable.sh"
+_ass_require_bash43 "$0" "$@"
 
 # shellcheck source=lib/agentstartstack-config.sh
 source "${SCRIPT_DIR}/lib/agentstartstack-config.sh"
