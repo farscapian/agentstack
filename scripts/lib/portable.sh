@@ -71,6 +71,40 @@ _ass_require_bash43() {
   exec "$resolved" "$@"
 }
 
+# --- config-driven derivation helpers ---------------------------------------
+# Derive "owner/repo" from a GitHub remote URL (scp, https, or ssh:// form),
+# stripping any trailing .git. Returns non-zero for a non-GitHub or empty URL so
+# callers can fall back to a default. $1 = remote URL.
+_ass_owner_repo_from_url() {
+  local url="$1" rest
+  case "$url" in
+    *github.com[:/]*)
+      rest="${url#*github.com}"
+      rest="${rest#[:/]}"
+      rest="${rest%.git}"
+      [ -n "$rest" ] && { printf '%s\n' "$rest"; return 0; }
+      ;;
+  esac
+  return 1
+}
+
+# Read a KEY=value from a .agentstartstack.env file without sourcing it (avoids
+# pulling in unrelated vars). Strips a trailing '# comment' and trims surrounding
+# whitespace, but preserves internal spaces (ACTIVE_GUARD_PGREP can be a pgrep
+# pattern like 'wrtstack (build|flash)'). $1 = file, $2 = key. Non-zero if absent.
+_ass_env_value_from() {
+  local file="$1" key="$2" line
+  [ -f "$file" ] || return 1
+  line=$(grep -E "^[[:space:]]*${key}=" "$file" 2>/dev/null | tail -1) || return 1
+  [ -n "$line" ] || return 1
+  line="${line#*=}"
+  line="${line%%#*}"
+  # Trim leading then trailing whitespace (keep internal).
+  line="${line#"${line%%[![:space:]]*}"}"
+  line="${line%"${line##*[![:space:]]}"}"
+  printf '%s\n' "$line"
+}
+
 # --- shell-aware rc file targets --------------------------------------------
 # Where the managed ass() block is written for a given login shell. zsh sources
 # ~/.zshrc directly, so the block lives there; bash (and unknown shells, which

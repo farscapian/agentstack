@@ -33,6 +33,15 @@ source "${_ASS_ALIASES_LIB_DIR}/cli-log.sh"
 : "${AGENTSTARTSTACK_CLI_LOG_PREFIX:=ass}"
 : "${AGENTSTARTSTACK_CLI_LOG_DIR:=${HOME}/.docs/logs}"
 
+# agentstartstack's own "owner/repo" (from its origin remote), used to recognize
+# consumer repos by their .gitmodules entry. Falls back to farscapian/agentstartstack
+# (the upstream) for a non-GitHub origin so existing setups keep working.
+_ass_self_owner_repo() {
+  local url
+  url=$(git -C "${_ASS_ALIASES_LIB_DIR}" remote get-url origin 2>/dev/null) || url=""
+  _ass_owner_repo_from_url "$url" || printf '%s\n' "farscapian/agentstartstack"
+}
+
 _ASS_REPO_ROOT="$(cd "${_ASS_ALIASES_LIB_DIR}/../.." && pwd)"
 _ASS_HELP_DIR="${_ASS_REPO_ROOT}/docs/help"
 
@@ -228,8 +237,18 @@ _ass_sync_target_from_worktree() {
 
 # Block while long-running repo tools are active on the canonical local repo.
 _ass_guard_active_sessions() {
-  local sync_target="$1"
+  local sync_target="$1" guard
 
+  # Config-driven guard: any consumer can set ACTIVE_GUARD_PGREP in its
+  # .agentstartstack.env to a pgrep pattern matching its own long-running tool.
+  # This applies to every consumer (ass sync included) with no code edit.
+  guard=$(_ass_env_value_from "${sync_target}/.agentstartstack.env" ACTIVE_GUARD_PGREP) || guard=""
+  if [[ -n "$guard" ]] && pgrep -f "$guard" >/dev/null 2>&1; then
+    echo "ass: a guarded process is running (ACTIVE_GUARD_PGREP='${guard}') -- wait for it to finish" >&2
+    return 1
+  fi
+
+  # Fallback: the original hardcoded guards for the upstream author's projects.
   # Match on the repo directory name (basename of the resolved canonical path),
   # so the guard is independent of where the human keeps their checkouts.
   case "${sync_target##*/}" in
@@ -2847,10 +2866,12 @@ _ass_publish_assert_here() {
 
 _ass_publish_consumer_roots() {
   local roots="${AGENTSTARTSTACK_PROJECT_ROOTS:-}"
-  local search_root candidate gitmodules
+  local search_root candidate gitmodules self_match
   local IFS=:
 
   [[ -n "$roots" ]] || return 0
+  # Recognize consumers by agentstartstack's own owner/repo (fork-agnostic).
+  self_match=$(_ass_self_owner_repo)
   for search_root in $roots; do
     [[ -n "$search_root" ]] || continue
     [[ -d "$search_root" ]] || continue
@@ -2860,7 +2881,7 @@ _ass_publish_consumer_roots() {
       [[ "$(basename "$candidate")" == "agentstartstack" ]] && continue
       gitmodules="${candidate}/.gitmodules"
       [[ -f "$gitmodules" ]] || continue
-      if grep -q 'farscapian/agentstartstack' "$gitmodules" 2>/dev/null; then
+      if grep -q "$self_match" "$gitmodules" 2>/dev/null; then
         printf '%s\n' "$candidate"
       fi
     done
