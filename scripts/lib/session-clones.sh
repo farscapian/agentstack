@@ -15,6 +15,13 @@
 #
 # shellcheck shell=bash
 
+# Cross-platform (GNU/BSD) helpers + bash resolver. Base dependency for every
+# ass entry point, so sourcing it here makes the helpers available everywhere
+# (double-source guarded). Uses this file's own dir so it works from any caller.
+_ass_scl_lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=portable.sh
+source "${_ass_scl_lib_dir}/portable.sh"
+
 _agent_session_clone_parents_default() {
   printf '%s:%s\n' \
     "${HOME}/.claude/worktrees" \
@@ -82,7 +89,7 @@ _agent_session_clone_sort_key() {
   fi
   base=$(basename "$clone")
   if [[ "$base" =~ ^[0-9]+$ ]]; then printf '%s\n' "$base"; return 0; fi
-  stat -c %Y "$gitdir" 2>/dev/null || echo 0
+  _ass_mtime "$gitdir"
 }
 
 # agent_session_clones_list WANT
@@ -117,7 +124,7 @@ agent_session_clones_list() {
       fi
     done < <(
       find "$base" -mindepth 1 -maxdepth 6 \( -type d -o -type f \) -name .git \
-        ! -path '*/.git/*' -printf '%p\n' 2>/dev/null
+        ! -path '*/.git/*' -print 2>/dev/null
     )
   done
   unset IFS

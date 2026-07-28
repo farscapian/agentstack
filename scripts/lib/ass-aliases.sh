@@ -283,7 +283,8 @@ _ass_claude_running_on_clone() {
   clone=$(readlink -f "$clone")
   while IFS= read -r pid; do
     [[ -n "$pid" && "$pid" =~ ^[0-9]+$ ]] || continue
-    cwd=$(readlink -f "/proc/${pid}/cwd" 2>/dev/null) || continue
+    cwd=$(_ass_pid_cwd "$pid") || continue
+    cwd=$(readlink -f "$cwd" 2>/dev/null || printf '%s' "$cwd")
     [[ "$cwd" == "$clone" || "$cwd" == "${clone}/"* ]] && return 0
   done < <(pgrep -x claude 2>/dev/null || true)
   return 1
@@ -326,7 +327,7 @@ _ass_session_init_time() {
     return 0
   fi
 
-  stat -c %Y "$gitdir" 2>/dev/null || echo 0
+  _ass_mtime "$gitdir"
 }
 
 # Parse ass / ass up args: optional -f/--force, --stashes, -h/--help. Pwd-oriented (no repo name).
@@ -531,7 +532,7 @@ _ass_claude_session_title() {
   clone=$(readlink -f "$clone")
   newest=$(
     grep -lF "$clone" "$HOME"/.claude/projects/*/*.jsonl 2>/dev/null \
-      | while IFS= read -r f; do printf '%s\t%s\n' "$(stat -c %Y "$f" 2>/dev/null || echo 0)" "$f"; done \
+      | while IFS= read -r f; do printf '%s\t%s\n' "$(_ass_mtime "$f")" "$f"; done \
       | sort -rn -k1,1 | head -1 | cut -f2-
   )
   [[ -n "$newest" ]] || return 1
@@ -552,7 +553,7 @@ _ass_grok_session_title() {
   newest=$(
     for entry in "$base"/*/summary.json; do
       [[ -f "$entry" ]] || continue
-      printf '%s\t%s\n' "$(stat -c %Y "$entry" 2>/dev/null || echo 0)" "$entry"
+      printf '%s\t%s\n' "$(_ass_mtime "$entry")" "$entry"
     done | sort -rn -k1,1 | head -1 | cut -f2-
   )
   [[ -n "$newest" ]] || return 1
@@ -903,7 +904,7 @@ ass_info() {
 
   init_ts=$(_ass_session_init_time "$clone")
   if [[ "$init_ts" =~ ^[0-9]+$ && "$init_ts" -gt 0 ]]; then
-    init_when=$(date -d "@${init_ts}" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "epoch ${init_ts}")
+    init_when=$(_ass_epoch_fmt "${init_ts}")
   else
     init_when="unknown time"
   fi
@@ -2126,7 +2127,7 @@ _ass_adopt_write_env() {
     _ass_ensure_trailing_newline "$env_file"
     # Ensure CANONICAL_LOCAL_REPO points at the real canonical checkout.
     if grep -q '^CANONICAL_LOCAL_REPO=' "$env_file" 2>/dev/null; then
-      sed -i "s|^CANONICAL_LOCAL_REPO=.*|CANONICAL_LOCAL_REPO=${canonical}|" "$env_file"
+      _ass_sed_inplace "s|^CANONICAL_LOCAL_REPO=.*|CANONICAL_LOCAL_REPO=${canonical}|" "$env_file"
     else
       printf 'CANONICAL_LOCAL_REPO=%s\n' "$canonical" >> "$env_file"
     fi
@@ -2141,7 +2142,7 @@ EOF
   local parents
   parents=$(_agent_session_clone_parents_default)
   if grep -q '^AGENT_SESSION_CLONE_PARENT=' "$env_file" 2>/dev/null; then
-    sed -i "s|^AGENT_SESSION_CLONE_PARENT=.*|AGENT_SESSION_CLONE_PARENT=${parents}|" "$env_file"
+    _ass_sed_inplace "s|^AGENT_SESSION_CLONE_PARENT=.*|AGENT_SESSION_CLONE_PARENT=${parents}|" "$env_file"
   else
     printf 'AGENT_SESSION_CLONE_PARENT=%s\n' "${parents}" >> "$env_file"
   fi
@@ -2352,7 +2353,10 @@ _ass_up_trim_guard() {
 }
 
 _ass_up_trim_clone_mtime() {
-  stat -c %Y "$1/.git" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0
+  local m
+  m=$(_ass_mtime "$1/.git")
+  [ "$m" = 0 ] && m=$(_ass_mtime "$1")
+  printf '%s\n' "$m"
 }
 
 _ass_up_trim_clone_dirty() {
