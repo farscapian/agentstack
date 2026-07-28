@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # install-shell-aliases.sh -- idempotently install the thin ass() shell wrapper.
 #
-# Writes a managed block into ~/.bash_aliases that defines ass() -> bash scripts/ass.sh.
-# All command logic lives in the repo (ass.sh + lib/ass-aliases.sh). Re-running replaces
-# the managed block in place. Both init_*_session.sh call this; humans can run it directly.
+# Writes a managed block that defines ass() into the login shell's rc file --
+# ~/.zshrc for zsh, ~/.bash_aliases (sourced from ~/.bashrc) for bash. All command
+# logic lives in the repo (ass.sh + lib/ass-aliases.sh). Re-running replaces the
+# managed block in place. Both init_*_session.sh call this; humans can run it directly.
 #
 # Machine-global and config-free: needs no .agentstartstack.env.
 #
@@ -30,8 +31,12 @@ END_MARK="# <<< agentstartstack ass aliases <<<"
 OLD_BEGIN_MARK="# >>> agentstartstack nut aliases >>>"
 OLD_END_MARK="# <<< agentstartstack nut aliases <<<"
 
-ALIASES_FILE="${HOME}/.bash_aliases"
-BASHRC="${HOME}/.bashrc"
+# Target rc files by login shell. zsh gets the managed block directly in ~/.zshrc;
+# bash (and unknown shells) put it in ~/.bash_aliases sourced from ~/.bashrc. The
+# managed block content is valid in both shells.
+SHELL_NAME="$(basename "${SHELL:-bash}")"
+ALIASES_FILE="$(_ass_rc_block_file "$SHELL_NAME")"
+RELOAD_FILE="$(_ass_rc_reload_file "$SHELL_NAME")"
 
 info() { printf '[INFO] %s\n' "$*"; }
 ok()   { printf '[OK]   %s\n' "$*"; }
@@ -185,18 +190,23 @@ if awk -v b="$BEGIN_MARK" -v e="$END_MARK" '
   warn "  Delete them so only ass() is defined."
 fi
 
-SRC_LINE='[ -f ~/.bash_aliases ] && . ~/.bash_aliases'
-if [[ -f "$BASHRC" ]] && grep -qE '(^|[^#]).*\.bash_aliases' "$BASHRC"; then
-  info "${BASHRC} already sources ~/.bash_aliases"
-else
-  {
-    printf '%s\n' "$BEGIN_MARK"
-    printf '%s\n' "$SRC_LINE"
-    printf '%s\n' "$END_MARK"
-  } >> "$BASHRC"
-  ok "Added ~/.bash_aliases sourcing to ${BASHRC}"
+# For bash the block lives in ~/.bash_aliases, so ~/.bashrc must source it. For
+# zsh the block is written straight into ~/.zshrc (block file == reload file), so
+# no sourcing indirection is needed -- skip this step.
+if [[ "$ALIASES_FILE" != "$RELOAD_FILE" ]]; then
+  SRC_LINE='[ -f ~/.bash_aliases ] && . ~/.bash_aliases'
+  if [[ -f "$RELOAD_FILE" ]] && grep -qE '(^|[^#]).*\.bash_aliases' "$RELOAD_FILE"; then
+    info "${RELOAD_FILE} already sources ~/.bash_aliases"
+  else
+    {
+      printf '%s\n' "$BEGIN_MARK"
+      printf '%s\n' "$SRC_LINE"
+      printf '%s\n' "$END_MARK"
+    } >> "$RELOAD_FILE"
+    ok "Added ~/.bash_aliases sourcing to ${RELOAD_FILE}"
+  fi
 fi
 
 echo ""
 info "Done. Load the updated alias with:"
-info "  source ~/.bashrc"
+info "  source ~/${RELOAD_FILE#"${HOME}"/}"

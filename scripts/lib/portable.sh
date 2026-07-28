@@ -71,6 +71,27 @@ _ass_require_bash43() {
   exec "$resolved" "$@"
 }
 
+# --- shell-aware rc file targets --------------------------------------------
+# Where the managed ass() block is written for a given login shell. zsh sources
+# ~/.zshrc directly, so the block lives there; bash (and unknown shells, which
+# default to the bash arrangement) put it in ~/.bash_aliases. $1 = shell basename.
+_ass_rc_block_file() {
+  case "$1" in
+    zsh) printf '%s\n' "${HOME}/.zshrc" ;;
+    *) printf '%s\n' "${HOME}/.bash_aliases" ;;
+  esac
+}
+
+# What the user sources to (re)load the block. Equals the block file for zsh; for
+# bash it is ~/.bashrc, which sources ~/.bash_aliases. $1 = shell basename.
+# When block_file != reload_file the installer must add a sourcing line.
+_ass_rc_reload_file() {
+  case "$1" in
+    zsh) printf '%s\n' "${HOME}/.zshrc" ;;
+    *) printf '%s\n' "${HOME}/.bashrc" ;;
+  esac
+}
+
 # mtime of a path in epoch seconds. GNU `stat -c %Y` first, BSD `stat -f %m`
 # fallback, 0 when the path is missing/unreadable. Always exits 0 so callers can
 # use the value directly (matches the old inline `... || echo 0` behavior).
