@@ -358,7 +358,7 @@ A consumer bumped **before** the action-aware fix may have had `CONSUMER-ACTION`
    ```bash
    git -C .agentstartstack log --reverse --format='%H %s%n%b' | grep -B1 '^[[:space:]]*CONSUMER-ACTION:'
    ```
-2. In practice: re-run `.docs/scripts/ascii-only-sanitize.py` over the repo; re-run `.docs/scripts/install-shell-aliases.sh` then `source ~/.bashrc`; in `.agentstartstack.env` rename `SYNC_REPO`->`CANONICAL_LOCAL_REPO` and `CLAUDE_PARENT`/`GROK_PARENT`->`AGENT_SESSION_CLONE_PARENT` if set; migrate a project `docs/` docs dir to `docs/`.
+2. In practice: re-run `.docs/scripts/ascii-only-sanitize.py` over the repo; re-run `.docs/scripts/install-shell-aliases.sh` then `source ~/.bashrc` (or `~/.zshrc` under zsh); in `.agentstartstack.env` rename `SYNC_REPO`->`CANONICAL_LOCAL_REPO` and `CLAUDE_PARENT`/`GROK_PARENT`->`AGENT_SESSION_CLONE_PARENT` if set; migrate a project `docs/` docs dir to `docs/`.
 3. Record the watermark for every historical action you just performed, then commit the reconciliation:
    ```bash
    OLD=$(git -C .agentstartstack rev-list --max-parents=0 HEAD)
@@ -485,7 +485,7 @@ than prompting -- a hook has no tty, and must never destroy work unattended.
 
 ### Configuration
 
-`AGENT_SESSION_CLONE_PARENT` is the colon-separated list of directories `ass` searches for session worktrees (by git origin URL). It is read from `.agentstartstack.env` by the init scripts and from the environment (after `source ~/.bashrc`) by `ass` / `ass up trim`. Default: `~/.claude/worktrees:~/.grok/worktrees`.
+`AGENT_SESSION_CLONE_PARENT` is the colon-separated list of directories `ass` searches for session worktrees (by git origin URL). It is read from `.agentstartstack.env` by the init scripts and from the environment (after reloading your shell rc) by `ass` / `ass up trim`. Default: `~/.claude/worktrees:~/.grok/worktrees`.
 
 **ass does not create worktrees.** Grok/Claude create them under their own roots; `ass adopt <path>` writes `.agentstartstack.env` and aligns an agent-created worktree, and the init scripts do the alignment. `ass discover` lists agent worktrees for the repo and their adopt status.
 

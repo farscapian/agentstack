@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # init_grok_session.sh -- Grok session sync (AI git workflow step 1) and agent tips
 #
 # Usage (from host project):
@@ -10,6 +10,12 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AGENTSTARTSTACK_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+# Must precede any bash-4.3 syntax below: portable.sh re-execs into a new-enough
+# bash (macOS ships 3.2, which would fail to parse the rest of this file).
+# shellcheck source=lib/portable.sh
+source "${SCRIPT_DIR}/lib/portable.sh"
+_ass_require_bash43 "$0" "$@"
 
 # shellcheck source=lib/agentstartstack-config.sh
 source "${SCRIPT_DIR}/lib/agentstartstack-config.sh"

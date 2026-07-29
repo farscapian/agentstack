@@ -2,6 +2,20 @@
 
 Shared AI agent guidance and workflow tooling for projects. Add this repo as a **git submodule** at `.agentstartstack/` so every new project starts with the same agent workflows, conventions, and session scripts.
 
+## Requirements
+
+- **git**, and **bash or zsh** as your login shell.
+- **bash >= 4.3.** macOS ships bash 3.2, so install a newer one first:
+
+  ```bash
+  brew install bash
+  ```
+
+  `setup.sh` bakes its path into the `ass()` wrapper. Override with
+  `AGENTSTARTSTACK_BASH=/path/to/bash`.
+- Standard Unix tooling only (`git`, `awk`, `sed`, `find`, `lsof`); no GNU
+  coreutils required. Runs on Linux and macOS.
+
 ## What you get
 
 | Path (in this repo) | Purpose |
@@ -38,20 +52,20 @@ git commit -m "Add agentstartstack submodule and AI guidance"
 Or clone with submodules:
 
 ```bash
-git clone --recurse-submodules git@github.com:farscapian/<your-project>.git
+git clone --recurse-submodules git@github.com:<your-org>/<your-project>.git
 ```
 
 ## Agent session workflow (summary)
 
 1. **New session** -- grok/claude create a worktree under their own root (`~/.grok/worktrees`, `~/.claude/worktrees`); make it ass-aware with `ass adopt <path>` (or `ass discover --adopt`)
 2. **Work** -- agent edits only its session worktree, never the canonical local repo
-3. **Handoff** -- human runs `ass sync` (or `ass up`) from `~/.bash_aliases`; agents never `git push origin`
+3. **Handoff** -- human runs `ass sync` (or `ass up`) via the `ass` command installed in their shell; agents never `git push origin`
 
 Full details: [`docs/workflow.md`](docs/workflow.md) and [`docs/ass.md`](docs/ass.md).
 
 ## `ass` CLI (human-side handoff)
 
-Entry point: [`scripts/ass.sh`](scripts/ass.sh). After [`scripts/install-shell-aliases.sh`](scripts/install-shell-aliases.sh), your shell defines a thin `ass()` wrapper. **Pwd-oriented:** `cd` to the canonical repo or a session clone, then run a command.
+Entry point: [`scripts/ass.sh`](scripts/ass.sh). Run [`./setup.sh`](setup.sh) once (it wraps [`scripts/install-shell-aliases.sh`](scripts/install-shell-aliases.sh)) to install a thin `ass()` wrapper into your login shell's rc file -- `~/.zshrc` for zsh, `~/.bash_aliases` (sourced from `~/.bashrc`) for bash. **Pwd-oriented:** `cd` to the canonical repo or a session clone, then run a command.
 
 ### Handoff
 
@@ -130,6 +144,6 @@ Always lowercase **agentstartstack** in docs and messages (never Agent Start Sta
 
 ## Maintenance
 
-- CLI changes: edit `scripts/lib/ass-aliases.sh`, then re-run `scripts/install-shell-aliases.sh` and `source ~/.bashrc`
+- CLI changes: edit `scripts/lib/ass-aliases.sh`, then re-run `scripts/install-shell-aliases.sh` and re-source your shell rc (`~/.zshrc` or `~/.bashrc`)
 - Generic workflow changes belong here; bump the submodule in host projects when updated
 - Project-specific gotchas, CLI, architecture stay in each host project's `docs/`

@@ -20,6 +20,12 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Cross-platform helpers + bash>=4.3 enforcement (re-exec under a newer bash on
+# macOS, whose system bash is 3.2). MUST run before any bash-4 syntax.
+# shellcheck source=lib/portable.sh
+source "${SCRIPT_DIR}/lib/portable.sh"
+_ass_require_bash43 "$0" "$@"
+
 # shellcheck source=lib/session-clones.sh
 source "${SCRIPT_DIR}/lib/session-clones.sh"
 # shellcheck source=lib/agentstartstack-config.sh

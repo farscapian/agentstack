@@ -51,7 +51,7 @@ Required variables (created from template by `add-to-project.sh`):
 | `PROJECT_NAME` | `wrtstack` | Repo directory name; used for `ass <name>` lookups and init messaging |
 | `DISPLAY_NAME` | `wrtstack` | Lowercase branding in init script tips |
 | `CANONICAL_LOCAL_REPO` | (defaults to repo root) | Canonical local repo path; set only if the checkout lives elsewhere |
-| `ORIGIN_URL` | `git@github.com:farscapian/wrtstack.git` | For clone instructions in init output |
+| `ORIGIN_URL` | `git@github.com:<your-org>/<your-repo>.git` | For clone instructions in init output |
 | `ACTIVE_GUARD_PGREP` | `wrtstack (build\|flash)` | Optional regex for ass safety checks in agent tips |
 
 ## CLAUDE.md pattern
@@ -100,4 +100,4 @@ Optional: keep project `scripts/init_*.sh` as one-line wrappers for backward com
 
 ## ass guard for new projects
 
-Add a case to `_ass_guard_active_sessions` in `~/.bash_aliases` (documented in `ass.md`). Use `PROJECT_NAME` / canonical local repo directory name for the case path.
+Add a case to `_ass_guard_active_sessions` in `scripts/lib/ass-aliases.sh` (documented in `ass.md`). Use `PROJECT_NAME` / canonical local repo directory name for the case path.
