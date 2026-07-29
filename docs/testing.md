@@ -16,7 +16,7 @@ find . -name "*.sh" -type f ! -path "./.git/*" ! -path "./docs/*" -print0 | xarg
 
 ### Unit tests (bats-core)
 
-The template repo's helper library is covered by a [bats-core](https://github.com/bats-core/bats-core) suite under `tests/`. Install (`brew install bats-core`) and run:
+The template repo's helper library is covered by a [bats-core](https://github.com/bats-core/bats-core#installation) suite under `tests/`. Install it (macOS: `brew install bats-core`; Debian/Ubuntu: `apt-get install bats`; any platform: `npm install -g bats`, or from source per the link) and run:
 
 ```bash
 bats tests/
