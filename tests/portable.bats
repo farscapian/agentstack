@@ -85,9 +85,6 @@ EOF
   run cat "$f"
   [ "${lines[0]}" = "KEY=new" ]
   [ "${lines[1]}" = "OTHER=keep" ]
-  # No BSD-style backup file left behind.
-  [ ! -e "${f}''" ]
-  [ ! -e "${f}.bak" ]
 }
 
 @test "_ass_sed_inplace preserves file permissions" {

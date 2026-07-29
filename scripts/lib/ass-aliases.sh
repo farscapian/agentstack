@@ -1577,7 +1577,7 @@ _ass_pick_handoff_clone() {
   if [[ -z "$best_dir" ]]; then
     if [[ "$force" == 1 && "$ass_last" -gt 0 ]]; then
       echo "ass: --force: no session clone initialized after the last ass for ${repo_name}" >&2
-      echo "ass:   last ass: $(date -d "@${ass_last}" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || date -r "$ass_last" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || echo "@${ass_last}")" >&2
+      echo "ass:   last ass: $(_ass_epoch_fmt "$ass_last" '%Y-%m-%d %H:%M:%S %Z')" >&2
       if [[ "$skipped" -gt 0 ]]; then
         echo "ass:   ignored ${skipped} older session clone(s); align a new session (init_*_session.sh) or omit --force" >&2
       fi

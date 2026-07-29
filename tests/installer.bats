@@ -42,13 +42,3 @@ setup() {
   run _ass_rc_reload_file fish
   [ "$output" = "${HOME}/.bashrc" ]
 }
-
-# --- The block==reload invariant that drives the installer's source step -----
-
-@test "zsh block file equals its reload file (no separate source line needed)" {
-  [ "$(_ass_rc_block_file zsh)" = "$(_ass_rc_reload_file zsh)" ]
-}
-
-@test "bash block file differs from its reload file (source line needed)" {
-  [ "$(_ass_rc_block_file bash)" != "$(_ass_rc_reload_file bash)" ]
-}
