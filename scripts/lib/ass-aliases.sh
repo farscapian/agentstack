@@ -33,6 +33,14 @@ source "${_ASS_ALIASES_LIB_DIR}/cli-log.sh"
 : "${AGENTSTARTSTACK_CLI_LOG_PREFIX:=ass}"
 : "${AGENTSTARTSTACK_CLI_LOG_DIR:=${HOME}/.docs/logs}"
 
+# Derived from origin so a fork recognizes its own consumers by their .gitmodules
+# entry; the fallback keeps a non-GitHub origin (which yields no owner/repo) working.
+_ass_self_owner_repo() {
+  local url
+  url=$(git -C "${_ASS_ALIASES_LIB_DIR}" remote get-url origin 2>/dev/null) || url=""
+  _ass_owner_repo_from_url "$url" || printf '%s\n' "farscapian/agentstartstack"
+}
+
 _ASS_REPO_ROOT="$(cd "${_ASS_ALIASES_LIB_DIR}/../.." && pwd)"
 _ASS_HELP_DIR="${_ASS_REPO_ROOT}/docs/help"
 
@@ -283,7 +291,8 @@ _ass_claude_running_on_clone() {
   clone=$(readlink -f "$clone")
   while IFS= read -r pid; do
     [[ -n "$pid" && "$pid" =~ ^[0-9]+$ ]] || continue
-    cwd=$(readlink -f "/proc/${pid}/cwd" 2>/dev/null) || continue
+    cwd=$(_ass_pid_cwd "$pid") || continue
+    cwd=$(readlink -f "$cwd" 2>/dev/null || printf '%s' "$cwd")
     [[ "$cwd" == "$clone" || "$cwd" == "${clone}/"* ]] && return 0
   done < <(pgrep -x claude 2>/dev/null || true)
   return 1
@@ -326,7 +335,7 @@ _ass_session_init_time() {
     return 0
   fi
 
-  stat -c %Y "$gitdir" 2>/dev/null || echo 0
+  _ass_mtime "$gitdir"
 }
 
 # Parse ass / ass up args: optional -f/--force, --stashes, -h/--help. Pwd-oriented (no repo name).
@@ -531,7 +540,7 @@ _ass_claude_session_title() {
   clone=$(readlink -f "$clone")
   newest=$(
     grep -lF "$clone" "$HOME"/.claude/projects/*/*.jsonl 2>/dev/null \
-      | while IFS= read -r f; do printf '%s\t%s\n' "$(stat -c %Y "$f" 2>/dev/null || echo 0)" "$f"; done \
+      | while IFS= read -r f; do printf '%s\t%s\n' "$(_ass_mtime "$f")" "$f"; done \
       | sort -rn -k1,1 | head -1 | cut -f2-
   )
   [[ -n "$newest" ]] || return 1
@@ -552,7 +561,7 @@ _ass_grok_session_title() {
   newest=$(
     for entry in "$base"/*/summary.json; do
       [[ -f "$entry" ]] || continue
-      printf '%s\t%s\n' "$(stat -c %Y "$entry" 2>/dev/null || echo 0)" "$entry"
+      printf '%s\t%s\n' "$(_ass_mtime "$entry")" "$entry"
     done | sort -rn -k1,1 | head -1 | cut -f2-
   )
   [[ -n "$newest" ]] || return 1
@@ -903,7 +912,7 @@ ass_info() {
 
   init_ts=$(_ass_session_init_time "$clone")
   if [[ "$init_ts" =~ ^[0-9]+$ && "$init_ts" -gt 0 ]]; then
-    init_when=$(date -d "@${init_ts}" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "epoch ${init_ts}")
+    init_when=$(_ass_epoch_fmt "${init_ts}")
   else
     init_when="unknown time"
   fi
@@ -1557,7 +1566,7 @@ _ass_pick_handoff_clone() {
   if [[ -z "$best_dir" ]]; then
     if [[ "$force" == 1 && "$ass_last" -gt 0 ]]; then
       echo "ass: --force: no session clone initialized after the last ass for ${repo_name}" >&2
-      echo "ass:   last ass: $(date -d "@${ass_last}" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || date -r "$ass_last" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || echo "@${ass_last}")" >&2
+      echo "ass:   last ass: $(_ass_epoch_fmt "$ass_last" '%Y-%m-%d %H:%M:%S %Z')" >&2
       if [[ "$skipped" -gt 0 ]]; then
         echo "ass:   ignored ${skipped} older session clone(s); align a new session (init_*_session.sh) or omit --force" >&2
       fi
@@ -2126,7 +2135,7 @@ _ass_adopt_write_env() {
     _ass_ensure_trailing_newline "$env_file"
     # Ensure CANONICAL_LOCAL_REPO points at the real canonical checkout.
     if grep -q '^CANONICAL_LOCAL_REPO=' "$env_file" 2>/dev/null; then
-      sed -i "s|^CANONICAL_LOCAL_REPO=.*|CANONICAL_LOCAL_REPO=${canonical}|" "$env_file"
+      _ass_sed_inplace "s|^CANONICAL_LOCAL_REPO=.*|CANONICAL_LOCAL_REPO=${canonical}|" "$env_file"
     else
       printf 'CANONICAL_LOCAL_REPO=%s\n' "$canonical" >> "$env_file"
     fi
@@ -2141,7 +2150,7 @@ EOF
   local parents
   parents=$(_agent_session_clone_parents_default)
   if grep -q '^AGENT_SESSION_CLONE_PARENT=' "$env_file" 2>/dev/null; then
-    sed -i "s|^AGENT_SESSION_CLONE_PARENT=.*|AGENT_SESSION_CLONE_PARENT=${parents}|" "$env_file"
+    _ass_sed_inplace "s|^AGENT_SESSION_CLONE_PARENT=.*|AGENT_SESSION_CLONE_PARENT=${parents}|" "$env_file"
   else
     printf 'AGENT_SESSION_CLONE_PARENT=%s\n' "${parents}" >> "$env_file"
   fi
@@ -2352,7 +2361,10 @@ _ass_up_trim_guard() {
 }
 
 _ass_up_trim_clone_mtime() {
-  stat -c %Y "$1/.git" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0
+  local m
+  m=$(_ass_mtime "$1/.git")
+  [ "$m" = 0 ] && m=$(_ass_mtime "$1")
+  printf '%s\n' "$m"
 }
 
 _ass_up_trim_clone_dirty() {
@@ -2843,10 +2855,12 @@ _ass_publish_assert_here() {
 
 _ass_publish_consumer_roots() {
   local roots="${AGENTSTARTSTACK_PROJECT_ROOTS:-}"
-  local search_root candidate gitmodules
+  local search_root candidate gitmodules self_match
   local IFS=:
 
   [[ -n "$roots" ]] || return 0
+  # Recognize consumers by agentstartstack's own owner/repo (fork-agnostic).
+  self_match=$(_ass_self_owner_repo)
   for search_root in $roots; do
     [[ -n "$search_root" ]] || continue
     [[ -d "$search_root" ]] || continue
@@ -2856,7 +2870,7 @@ _ass_publish_consumer_roots() {
       [[ "$(basename "$candidate")" == "agentstartstack" ]] && continue
       gitmodules="${candidate}/.gitmodules"
       [[ -f "$gitmodules" ]] || continue
-      if grep -q 'farscapian/agentstartstack' "$gitmodules" 2>/dev/null; then
+      if grep -q "$self_match" "$gitmodules" 2>/dev/null; then
         printf '%s\n' "$candidate"
       fi
     done

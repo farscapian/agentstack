@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# install-shell-aliases.sh -- idempotently install the thin ass() shell wrapper.
-#
-# Writes a managed block into ~/.bash_aliases that defines ass() -> bash scripts/ass.sh.
-# All command logic lives in the repo (ass.sh + lib/ass-aliases.sh). Re-running replaces
-# the managed block in place. Both init_*_session.sh call this; humans can run it directly.
-#
-# Machine-global and config-free: needs no .agentstartstack.env.
+# install-shell-aliases.sh -- idempotently install the thin ass() shell wrapper
+# into the login-shell rc. Config-free (needs no .agentstartstack.env); both
+# init_*_session.sh call it, and humans can run it directly.
 #
 # Usage: install-shell-aliases.sh
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Must precede any bash-4.3 syntax below: portable.sh re-execs into a new-enough
+# bash (macOS ships 3.2, which would fail to parse the rest of this file).
+# shellcheck source=lib/portable.sh
+source "${SCRIPT_DIR}/lib/portable.sh"
+_ass_require_bash43 "$0" "$@"
 # shellcheck source=lib/session-clones.sh
 source "${SCRIPT_DIR}/lib/session-clones.sh"
 ASS_CLI="${SCRIPT_DIR}/ass.sh"
@@ -25,8 +26,10 @@ END_MARK="# <<< agentstartstack ass aliases <<<"
 OLD_BEGIN_MARK="# >>> agentstartstack nut aliases >>>"
 OLD_END_MARK="# <<< agentstartstack nut aliases <<<"
 
-ALIASES_FILE="${HOME}/.bash_aliases"
-BASHRC="${HOME}/.bashrc"
+# One managed block, valid in both shells; only the target rc file differs.
+SHELL_NAME="$(basename "${SHELL:-bash}")"
+ALIASES_FILE="$(_ass_rc_block_file "$SHELL_NAME")"
+RELOAD_FILE="$(_ass_rc_reload_file "$SHELL_NAME")"
 
 info() { printf '[INFO] %s\n' "$*"; }
 ok()   { printf '[OK]   %s\n' "$*"; }
@@ -114,6 +117,12 @@ resolve_ass_cli() {
 ASS_CLI_PATH="$(resolve_ass_cli || true)"
 [[ -n "$ASS_CLI_PATH" ]] || err "Cannot resolve ass.sh from a non-clone checkout. Run from canonical agentstartstack or set AGENTSTARTSTACK_PROJECT_ROOTS."
 
+# Interpreter for the ass wrapper: a bash >= 4.3. We reached here past the
+# _ass_require_bash43 guard, so one exists; bake its path so the wrapper never
+# falls back to the macOS system bash (3.2).
+ASS_BASH_PATH="$(_ass_resolve_bash || true)"
+[[ -n "$ASS_BASH_PATH" ]] || err "No bash >= 4.3 found. Install one: brew install bash"
+
 tmp="$(mktemp "${TMPDIR:-/tmp}/ass-cli.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
 
@@ -127,7 +136,10 @@ trap 'rm -f "$tmp"' EXIT
     printf '%s\n' "export AGENTSTARTSTACK_PROJECT_ROOTS"
   fi
   printf '%s\n' ": \"\${AGENTSTARTSTACK_ASS_CLI:=$ASS_CLI_PATH}\""
-  printf '%s\n' "ass() { bash \"\${AGENTSTARTSTACK_ASS_CLI}\" \"\$@\"; }"
+  printf '%s\n' "# Interpreter for ass: a bash >= 4.3 (macOS system bash is 3.2)."
+  printf '%s\n' ": \"\${AGENTSTARTSTACK_BASH:=$ASS_BASH_PATH}\""
+  printf '%s\n' "export AGENTSTARTSTACK_BASH"
+  printf '%s\n' "ass() { \"\${AGENTSTARTSTACK_BASH:-bash}\" \"\${AGENTSTARTSTACK_ASS_CLI}\" \"\$@\"; }"
   printf '%s\n' "$END_MARK"
 } > "$tmp"
 
@@ -171,18 +183,23 @@ if awk -v b="$BEGIN_MARK" -v e="$END_MARK" '
   warn "  Delete them so only ass() is defined."
 fi
 
-SRC_LINE='[ -f ~/.bash_aliases ] && . ~/.bash_aliases'
-if [[ -f "$BASHRC" ]] && grep -qE '(^|[^#]).*\.bash_aliases' "$BASHRC"; then
-  info "${BASHRC} already sources ~/.bash_aliases"
-else
-  {
-    printf '%s\n' "$BEGIN_MARK"
-    printf '%s\n' "$SRC_LINE"
-    printf '%s\n' "$END_MARK"
-  } >> "$BASHRC"
-  ok "Added ~/.bash_aliases sourcing to ${BASHRC}"
+# For bash the block lives in ~/.bash_aliases, so ~/.bashrc must source it. For
+# zsh the block is written straight into ~/.zshrc (block file == reload file), so
+# no sourcing indirection is needed -- skip this step.
+if [[ "$ALIASES_FILE" != "$RELOAD_FILE" ]]; then
+  SRC_LINE='[ -f ~/.bash_aliases ] && . ~/.bash_aliases'
+  if [[ -f "$RELOAD_FILE" ]] && grep -qE '(^|[^#]).*\.bash_aliases' "$RELOAD_FILE"; then
+    info "${RELOAD_FILE} already sources ~/.bash_aliases"
+  else
+    {
+      printf '%s\n' "$BEGIN_MARK"
+      printf '%s\n' "$SRC_LINE"
+      printf '%s\n' "$END_MARK"
+    } >> "$RELOAD_FILE"
+    ok "Added ~/.bash_aliases sourcing to ${RELOAD_FILE}"
+  fi
 fi
 
 echo ""
 info "Done. Load the updated alias with:"
-info "  source ~/.bashrc"
+info "  source ~/${RELOAD_FILE#"${HOME}"/}"

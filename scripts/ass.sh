@@ -3,6 +3,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Cross-platform helpers + bash>=4.3 enforcement (re-exec under a newer bash on
+# macOS, whose system bash is 3.2). MUST run before sourcing any bash-4 code.
+# shellcheck source=lib/portable.sh
+source "${SCRIPT_DIR}/lib/portable.sh"
+_ass_require_bash43 "$0" "$@"
 # shellcheck source=lib/ass-aliases.sh
 source "${SCRIPT_DIR}/lib/ass-aliases.sh"
 
@@ -13,14 +18,9 @@ _ass_cli_usage() {
 # Read LOG_TO_FILE from the pwd repo's .agentstartstack.env without sourcing it
 # (avoids pulling in other env vars). Echoes the raw value, comments stripped.
 _ass_cli_env_value() {
-  local key="$1" root env line
+  local key="$1" root
   root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
-  env="${root}/.agentstartstack.env"
-  [[ -f "$env" ]] || return 1
-  line=$(grep -E "^[[:space:]]*${key}=" "$env" 2>/dev/null | tail -1) || return 1
-  line="${line#*=}"
-  line="${line%%#*}"
-  printf '%s' "$line" | tr -d '[:space:]'
+  _ass_env_value_from "${root}/.agentstartstack.env" "$key"
 }
 
 # When LOG_TO_FILE=1 (in the repo's .agentstartstack.env), append a full transcript

@@ -14,6 +14,16 @@ bash -n script1.sh script2.sh
 find . -name "*.sh" -type f ! -path "./.git/*" ! -path "./docs/*" -print0 | xargs -0 shellcheck -x
 ```
 
+### Unit tests (bats-core)
+
+The template repo's helper library is covered by a [bats-core](https://github.com/bats-core/bats-core#installation) suite under `tests/`. Install it (macOS: `brew install bats-core`; Debian/Ubuntu: `apt-get install bats`; otherwise from source per the link) and run:
+
+```bash
+bats tests/
+```
+
+Add a test alongside any new helper.
+
 ### Git hygiene
 
 - [ ] No `.env` files staged in `git status`
