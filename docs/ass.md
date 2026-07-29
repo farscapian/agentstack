@@ -2,7 +2,7 @@
 
 Human-side helper for the AI git workflow step **local-sync** (session clone -> canonical local repo via the `local-sync` remote). Agents commit in the session clone; the human runs `ass sync` to local-sync with the canonical local repo, reviews, then `git push origin main`. Bare `ass` shows the main help menu (iotstack-style).
 
-**Canonical source:** [`scripts/ass.sh`](../scripts/ass.sh) and [`scripts/lib/ass-aliases.sh`](../scripts/lib/ass-aliases.sh) (tracked). Install the thin `ass()` wrapper with [`scripts/install-shell-aliases.sh`](../scripts/install-shell-aliases.sh) (both `init_*_session.sh` call it). Do **not** hand-edit the managed block in `~/.bash_aliases`.
+**Canonical source:** [`scripts/ass.sh`](../scripts/ass.sh) and [`scripts/lib/ass-aliases.sh`](../scripts/lib/ass-aliases.sh) (tracked). Install the thin `ass()` wrapper with [`scripts/install-shell-aliases.sh`](../scripts/install-shell-aliases.sh) (both `init_*_session.sh` call it). Do **not** hand-edit the managed block (`~/.zshrc` for zsh, `~/.bash_aliases` for bash).
 
 ## Why "ass"
 
@@ -69,7 +69,7 @@ session clone (ahead/behind canonical), and which clone is selected.
 
 **`--stashes`** -- opt in to canonical stash prompts during handoff. Works with `ass sync` and `ass up` (e.g. `ass sync --stashes`, `ass up --stashes`, `ass sync -f --stashes`).
 
-**`ass publish`** -- template publish plus submodule refresh and bump. Run only from the agentstartstack canonical local repo (not a session clone, not another repo). It **first runs `ass discover --adopt`** (best-effort) so any agent-created worktree for this repo is adopted and its work rides along in the handoff. Then it local-syncs and pushes agentstartstack, then for every host canonical local repo whose `.gitmodules` references `farscapian/agentstartstack`:
+**`ass publish`** -- template publish plus submodule refresh and bump. Run only from the agentstartstack canonical local repo (not a session clone, not another repo). It **first runs `ass discover --adopt`** (best-effort) so any agent-created worktree for this repo is adopted and its work rides along in the handoff. Then it local-syncs and pushes agentstartstack, then for every host canonical local repo whose `.gitmodules` references this agentstartstack repo (the `owner/repo` is derived from its `origin` URL, so a fork matches its own):
 
 - **No in-flight session clone** -- `git submodule update --remote` to see the delta it would adopt. If that delta is **action-free** (no `CONSUMER-ACTION:` in any producer commit), **auto-commit** the bump (`Bump .agentstartstack to <sha>`) and `git push origin main`. If the delta **carries a `CONSUMER-ACTION:`**, do **not** auto-commit (a blind pointer move would skip the actions) -- restore the submodule and report the consumer under "need agent (actions)" so an agent session reconciles it. That deferral is not left to chance: the next `init_*_session.sh` for the consumer detects the behind-remote action-bearing delta and **drops the `.agentstartstack-bump` watch file**, so its pre-commit reminder keeps resurfacing on every commit until the agent reconciles -- a persistent nudge, not a commit blocker (see [workflow.md](workflow.md#the-agentstartstack-bump-watch-file)). Unchanged consumers report "already current".
 - **In-flight session clone(s)** -- uncommitted changes, or commits ahead of `local-sync/main`. Auto-committing the canonical bump would turn an in-flight clone's next `ass` into a non-fast-forward, so canonical is left untouched. Instead `ass publish` drops a gitignored **`.agentstartstack-bump` watch file** in every clone of that consumer (see [The .agentstartstack-bump watch file](workflow.md#the-agentstartstack-bump-watch-file)). The bump then **rides along**: the agent applies the submodule update on its next commit, and the bump reaches canonical via that agent's normal `ass` (a fast-forward). Other clones find canonical already current on their next align and just clear the flag.
@@ -302,8 +302,8 @@ Install / update the thin `ass()` wrapper in your shell:
 
 ```bash
 scripts/install-shell-aliases.sh
-source ~/.bashrc
+source ~/.zshrc   # or ~/.bashrc under bash
 ```
 
-The managed block in `~/.bash_aliases` defines only `ass() { bash "${AGENTSTARTSTACK_ASS_CLI}" "$@"; }`.
+The managed block (in `~/.zshrc` for zsh, `~/.bash_aliases` for bash) pins `AGENTSTARTSTACK_ASS_CLI` and `AGENTSTARTSTACK_BASH`, then defines `ass() { "${AGENTSTARTSTACK_BASH:-bash}" "${AGENTSTARTSTACK_ASS_CLI}" "$@"; }`.
 All logic stays in the repo. Never hand-edit the managed block.
