@@ -248,9 +248,10 @@ _ass_guard_active_sessions() {
     return 1
   fi
 
-  # Fallback: the original hardcoded guards for the upstream author's projects.
-  # Match on the repo directory name (basename of the resolved canonical path),
-  # so the guard is independent of where the human keeps their checkouts.
+  # Fallback: legacy hardcoded guards, kept so this stays non-breaking for the
+  # repos that predate ACTIVE_GUARD_PGREP. Match on the repo directory name
+  # (basename of the resolved canonical path), so the guard is independent of
+  # where the human keeps their checkouts.
   case "${sync_target##*/}" in
     iotstack)
       if pgrep -af '(/iotstack\.sh|/iotstack) ' >/dev/null 2>&1; then
