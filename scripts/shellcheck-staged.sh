@@ -14,9 +14,14 @@ root=$(git rev-parse --show-toplevel 2>/dev/null) || {
 }
 cd "$root"
 
-mapfile -t files < <(
-  git diff --cached --name-only --diff-filter=ACM | grep -E '\.sh$' || true
-)
+# Collect staged .sh files with a while-read loop rather than `mapfile`: this
+# script runs from the git pre-commit hook, outside the ass bash>=4.3 re-exec
+# guard, so it must stay runnable under the macOS system bash (3.2), which has
+# no `mapfile` builtin.
+files=()
+while IFS= read -r f; do
+  files+=("$f")
+done < <(git diff --cached --name-only --diff-filter=ACM | grep -E '\.sh$' || true)
 
 if [[ ${#files[@]} -eq 0 ]]; then
   exit 0
