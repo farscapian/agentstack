@@ -81,26 +81,26 @@ Keep inner heredoc delimiters unique (e.g. `TLS_EOF`, `META_EOF`).
 
 ### Agent session clone discovery
 
-All `ass` commands that list session clones MUST call
+All `ask` commands that list session clones MUST call
 `agent_session_clones_list()` from `scripts/lib/session-clones.sh` (sourced by
-`ass-aliases.sh`). Do not duplicate find/glob logic elsewhere.
+`ask-aliases.sh`). Do not duplicate find/glob logic elsewhere.
 
 ```bash
 origin=$(git -C "$canonical" remote get-url origin)
-agent_session_clones_list "$origin"   # newest main first; ass status #1 = first line
+agent_session_clones_list "$origin"   # newest main first; ask status #1 = first line
 ```
 
-`ass sync`, `ass status`, `ass list`, handoff pick, and trim all call this same function
+`ask sync`, `ask status`, `ask list`, handoff pick, and trim all call this same function
 with the same sort order. Do not add alternate discovery or sort paths per command.
 
-ass does **not** create worktrees; grok/claude create their own under
+ask does **not** create worktrees; grok/claude create their own under
 `~/.claude/worktrees` and `~/.grok/worktrees` (the default `AGENT_SESSION_CLONE_PARENT`).
 Worktrees are matched by exact `origin` URL under those parents -- no directory-naming
 scheme is assumed. Both kinds qualify: a **full clone** (`.git` is a directory) and a
 **linked git worktree** (`.git` is a gitfile resolving to `<canonical>/.git/worktrees/<name>`,
-via `_agent_session_gitdir`). Nested `.agentstartstack` submodule checkouts
-(git dir under `.git/modules/`) are excluded. Make a worktree ass-aware with
-`ass adopt`; list unrecognized ones with `ass discover`.
+via `_agent_session_gitdir`). Nested `.agentstack` submodule checkouts
+(git dir under `.git/modules/`) are excluded. Make a worktree ask-aware with
+`ask adopt`; list unrecognized ones with `ask discover`.
 
 Consumer-scoped callers resolve the canonical repo first, then call the same function
-(see `_ass_session_clones_for_consumer` in `ass-aliases.sh`).
+(see `_ask_session_clones_for_consumer` in `ask-aliases.sh`).

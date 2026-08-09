@@ -2,7 +2,7 @@
 # reconcile-cli-guidance.sh -- discovery report for the CLI-guidance CONSUMER-ACTION.
 #
 # Read-only. Run from a consumer repo root after a bump that introduces
-# agentstartstack's generic CLI docs (docs/cli-conventions.md + docs/cli-help.md).
+# agentstack's generic CLI docs (docs/cli-conventions.md + docs/cli-help.md).
 # It lists this project's CLI-related docs and root CLAUDE.md CLI pointers so the
 # agent has a concrete worklist to reconcile against the generic guidance:
 # trim what is now covered generically, keep only project-specific specifics.
@@ -12,7 +12,7 @@
 # surfaces the candidates.
 #
 # Usage:
-#   .agentstartstack/scripts/reconcile-cli-guidance.sh
+#   .agentstack/scripts/reconcile-cli-guidance.sh
 #   scripts/reconcile-cli-guidance.sh            # from the template repo itself
 
 set -euo pipefail
@@ -23,7 +23,7 @@ Usage: reconcile-cli-guidance.sh
 
 Read-only discovery report for the CLI-guidance CONSUMER-ACTION. Run from a
 consumer repo root. Lists CLI-related project docs and root CLAUDE.md CLI
-pointers to reconcile against the generic .agentstartstack/docs/cli-conventions.md
+pointers to reconcile against the generic .agentstack/docs/cli-conventions.md
 and cli-help.md. Edits nothing.
 EOF
 }
@@ -38,23 +38,23 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" \
   || { echo "[ERR]  Not inside a git repo." >&2; exit 1; }
 
 # Locate the generic guidance dir. A consumer has the submodule at
-# .agentstartstack/ (generic docs under .agentstartstack/docs); the template
+# .agentstack/ (generic docs under .agentstack/docs); the template
 # repo itself keeps them under docs/.
 GEN_DIR=""
-if [[ -e "${REPO_ROOT}/.agentstartstack/.git" && -d "${REPO_ROOT}/.agentstartstack/docs" ]]; then
-  GEN_DIR="${REPO_ROOT}/.agentstartstack/docs"
+if [[ -e "${REPO_ROOT}/.agentstack/.git" && -d "${REPO_ROOT}/.agentstack/docs" ]]; then
+  GEN_DIR="${REPO_ROOT}/.agentstack/docs"
   IS_CONSUMER=1
 elif [[ -f "${REPO_ROOT}/docs/cli-conventions.md" ]]; then
   GEN_DIR="${REPO_ROOT}/docs"
   IS_CONSUMER=0
 else
-  echo "[ERR]  No agentstartstack generic docs found." >&2
-  echo "[ERR]    Bump the .agentstartstack submodule first, then re-run." >&2
+  echo "[ERR]  No agentstack generic docs found." >&2
+  echo "[ERR]    Bump the .agentstack submodule first, then re-run." >&2
   exit 1
 fi
 
 if [[ ! -f "${GEN_DIR}/cli-conventions.md" ]]; then
-  echo "[ERR]  ${GEN_DIR}/cli-conventions.md missing -- bump .agentstartstack first." >&2
+  echo "[ERR]  ${GEN_DIR}/cli-conventions.md missing -- bump .agentstack first." >&2
   exit 1
 fi
 
@@ -64,7 +64,7 @@ echo "[INFO]   ${GEN_DIR#"${REPO_ROOT}/"}/cli-help.md         (help-file layout)
 echo ""
 
 if [[ "$IS_CONSUMER" -eq 0 ]]; then
-  echo "[OK]   This is the agentstartstack template repo, not a consumer."
+  echo "[OK]   This is the agentstack template repo, not a consumer."
   echo "[INFO] Nothing to reconcile here -- this report is for consumer projects."
   exit 0
 fi

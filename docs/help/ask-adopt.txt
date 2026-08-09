@@ -1,19 +1,19 @@
-ass adopt -- make an agent-created worktree ass-aware
+ask adopt -- make an agent-created worktree ask-aware
 
 Usage:
-  ass adopt [PATH]
-  ass adopt --grok [PATH]
-  ass adopt --claude [PATH]
-  ass adopt --canonical PATH [PATH]
-  ass adopt --title "TITLE" [PATH]
+  ask adopt [PATH]
+  ask adopt --grok [PATH]
+  ask adopt --claude [PATH]
+  ask adopt --canonical PATH [PATH]
+  ask adopt --title "TITLE" [PATH]
 
-ass does NOT create worktrees. Grok and Claude Code create their own under
-their default roots (~/.grok/worktrees, ~/.claude/worktrees). Point ass adopt at
-one of those worktrees to make it ass-aware: it writes .agentstartstack.env
+ask does NOT create worktrees. Grok and Claude Code create their own under
+their default roots (~/.grok/worktrees, ~/.claude/worktrees). Point ask adopt at
+one of those worktrees to make it ask-aware: it writes .agentstack.env
 (derived from the canonical repo) and aligns the worktree via init_*_session.sh.
 
 The canonical repo is either given with --canonical or resolved from the
-worktree's origin URL via AGENTSTARTSTACK_PROJECT_ROOTS. 'ass discover --adopt'
+worktree's origin URL via AGENTSTACK_PROJECT_ROOTS. 'ask discover --adopt'
 always passes --canonical (the repo it is discovering for), so adoption uses the
 correct canonical and never mis-resolves when several checkouts share an origin.
 
@@ -26,7 +26,7 @@ Options:
   --canonical PATH    Use this canonical repo instead of resolving by origin URL.
                       Adoption is rejected if the worktree's origin does not match
                       this repo's origin (guards against the wrong canonical).
-  --title TITLE       Human-set session title shown in 'ass list' (wins over
+  --title TITLE       Human-set session title shown in 'ask list' (wins over
                       the agent-derived title)
 
 Arguments:
@@ -35,10 +35,10 @@ Arguments:
                       parent (~/.claude/worktrees -> claude, ~/.grok/worktrees ->
                       grok); pass --grok/--claude when it cannot be inferred.
 
-Note: 'ass sync' handoff for LINKED worktrees is not yet supported (they share
+Note: 'ask sync' handoff for LINKED worktrees is not yet supported (they share
 canonical's repo); adopt still works, but land their commits into canonical main
 manually for now. Full clones hand off normally.
 
 Help:
-  ass adopt help
-  ass help adopt
+  ask adopt help
+  ask help adopt

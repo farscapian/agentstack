@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# cli-log.sh -- shared CLI logging helpers for agentstartstack consumers.
+# cli-log.sh -- shared CLI logging helpers for agentstack consumers.
 #
-# Sourced by scripts/lib/ass-aliases.sh and by host-project entry scripts.
+# Sourced by scripts/lib/ask-aliases.sh and by host-project entry scripts.
 # See docs/conventions.md (Script output) and docs/cli.md.
 #
 # shellcheck shell=bash
@@ -13,11 +13,11 @@ AS_CLI_TIMESTAMP=0
 AS_CLI_LOG_ID=""
 AS_CLI_LOG_FILE=""
 
-# Host projects override in .agentstartstack.env or before sourcing:
-#   AGENTSTARTSTACK_CLI_LOG_DIR   (default: ~/.docs/logs)
-#   AGENTSTARTSTACK_CLI_LOG_PREFIX (default: cli) -> <prefix>-<id>.log
-: "${AGENTSTARTSTACK_CLI_LOG_DIR:=${HOME}/.agentstartstack/logs}"
-: "${AGENTSTARTSTACK_CLI_LOG_PREFIX:=cli}"
+# Host projects override in .agentstack.env or before sourcing:
+#   AGENTSTACK_CLI_LOG_DIR   (default: ~/.docs/logs)
+#   AGENTSTACK_CLI_LOG_PREFIX (default: cli) -> <prefix>-<id>.log
+: "${AGENTSTACK_CLI_LOG_DIR:=${HOME}/.agentstack/logs}"
+: "${AGENTSTACK_CLI_LOG_PREFIX:=cli}"
 
 # Terminal colors (iotstack-style). Message text stays ASCII; tags are colored when enabled.
 AS_CLI_COLOR_RED=$'\033[0;31m'
@@ -59,8 +59,8 @@ _as_cli_resolve_log_file() {
   safe="${id//\//-}"
   safe="${safe#-}"
   [[ -n "$safe" ]] || return 1
-  dir="${AGENTSTARTSTACK_CLI_LOG_DIR:-${HOME}/.agentstartstack/logs}"
-  prefix="${AGENTSTARTSTACK_CLI_LOG_PREFIX:-cli}"
+  dir="${AGENTSTACK_CLI_LOG_DIR:-${HOME}/.agentstack/logs}"
+  prefix="${AGENTSTACK_CLI_LOG_PREFIX:-cli}"
   printf '%s/%s-%s.log' "$dir" "$prefix" "$safe"
 }
 
@@ -237,7 +237,7 @@ _as_cli_parse_global_flags_finalize() {
   return 0
 }
 
-# Rebuild global argv flags for nested command calls (e.g. ass sync all -> ass sync).
+# Rebuild global argv flags for nested command calls (e.g. ask sync all -> ask sync).
 _as_cli_global_argv() {
   local -n _as_cli_glob=$1
   _as_cli_glob=()

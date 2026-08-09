@@ -22,8 +22,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # shellcheck source=lib/session-clones.sh
 source "${SCRIPT_DIR}/lib/session-clones.sh"
-# shellcheck source=lib/agentstartstack-config.sh
-source "${SCRIPT_DIR}/lib/agentstartstack-config.sh"
+# shellcheck source=lib/agentstack-config.sh
+source "${SCRIPT_DIR}/lib/agentstack-config.sh"
 
 log() { printf '[bootstrap] %s\n' "$*" >&2; }
 
@@ -80,13 +80,13 @@ toplevel="$(readlink -f "$toplevel")"
 
 # Already in a session clone: confirm it, do not spawn another.
 if _under_clone_parent "$toplevel"; then
-  emit_context "agentstartstack: you are already in your Claude Code session clone at ${toplevel}. Work here (absolute paths); never edit the canonical repo. Run 'ass sync' from canonical to hand off."
+  emit_context "agentstack: you are already in your Claude Code session clone at ${toplevel}. Work here (absolute paths); never edit the canonical repo. Run 'ask sync' from canonical to hand off."
 fi
 
 # In canonical (or an unrelated dir). Load consumer identity; a repo with no
-# .agentstartstack.env (e.g. the template itself) is not a consumer -- do nothing.
-agentstartstack_load_config "$toplevel" 2>/dev/null || emit_nothing
-agentstartstack_apply_defaults 2>/dev/null || emit_nothing
+# .agentstack.env (e.g. the template itself) is not a consumer -- do nothing.
+agentstack_load_config "$toplevel" 2>/dev/null || emit_nothing
+agentstack_apply_defaults 2>/dev/null || emit_nothing
 canonical="$(readlink -f "$CANONICAL_LOCAL_REPO")"
 origin="$(git -C "$canonical" remote get-url origin 2>/dev/null)" || emit_nothing
 [[ -n "$origin" ]] || emit_nothing
@@ -111,7 +111,7 @@ if [[ ${#_clones[@]} -gt 0 ]]; then
   fi
 else
   # No clone yet: create a full clone under ~/.claude/worktrees/<project>/<id>,
-  # then adopt it (normalizes origin, writes .agentstartstack.env, aligns via init).
+  # then adopt it (normalizes origin, writes .agentstack.env, aligns via init).
   local_id="$(date +%s)-$$"
   parent="${CREATE_PARENT}/${PROJECT_NAME}"
   clone="${parent}/${local_id}"
@@ -122,12 +122,12 @@ else
     rm -rf "$clone" 2>/dev/null || true
     emit_nothing
   fi
-  if ! bash "${SCRIPT_DIR}/ass.sh" adopt --claude --canonical "$canonical" "$clone" >&2 2>&1; then
-    log "ass adopt failed for ${clone}; no context added"
+  if ! bash "${SCRIPT_DIR}/ask.sh" adopt --claude --canonical "$canonical" "$clone" >&2 2>&1; then
+    log "ask adopt failed for ${clone}; no context added"
     emit_nothing
   fi
 fi
 
 [[ -n "$clone" && -d "$clone" ]] || emit_nothing
 
-emit_context "agentstartstack: your Claude Code session clone is ready at ${clone}. Work there using ABSOLUTE paths -- never edit the canonical repo at ${canonical}. This is AI git workflow step 1 (session align), done for you. When the human says 'sync'/'ass', run: cd ${canonical} && ass sync."
+emit_context "agentstack: your Claude Code session clone is ready at ${clone}. Work there using ABSOLUTE paths -- never edit the canonical repo at ${canonical}. This is AI git workflow step 1 (session align), done for you. When the human says 'sync'/'ask', run: cd ${canonical} && ask sync."

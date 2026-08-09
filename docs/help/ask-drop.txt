@@ -1,4 +1,4 @@
-ass drop -- archive session clone(s), or copy generic work upstream
+ask drop -- archive session clone(s), or copy generic work upstream
 
 Three modes (disambiguated by argument shape and pwd):
 
@@ -9,7 +9,7 @@ except #1 (newest commit on main). Dirty work from dropped clones rolls into #1.
 Prompts for confirmation when more than one clone would be removed.
 
 Usage:
-  ass drop
+  ask drop
 
 Refuses clones with commits not yet handed off to canonical (unlanded); pushing
 canonical to origin is a separate step and does not gate drop.
@@ -17,13 +17,13 @@ Refuses clones with an active grok/claude session (quit the session first).
 
 2) Archive and remove session clone #n (canonical pwd)
 
-Index matches ass list / ass status (# column, newest clone = 1). Archives to a
+Index matches ask list / ask status (# column, newest clone = 1). Archives to a
 verified .tar.gz first (HARD RULE), then removes the clone directory. Dirty work
 rolls into another session clone when one exists.
 
 Usage:
-  ass drop <n>
-  ass drop <n> --force   # also drop the primary (#1) or your pwd clone
+  ask drop <n>
+  ask drop <n> --force   # also drop the primary (#1) or your pwd clone
 
 Same refusal rules as mode 1, plus two safety guards:
   - Refuses to remove the primary clone (#1, the 1* active rollover target) or
@@ -32,27 +32,27 @@ Same refusal rules as mode 1, plus two safety guards:
   - Dropping the LAST agent session for the repo always prompts and proceeds
     only on an explicit y (even with --force) -- no clones would remain.
 
-3) Copy generic work into agentstartstack (consumer session clone pwd)
+3) Copy generic work into agentstack (consumer session clone pwd)
 
-Run from a CONSUMER session clone (has .agentstartstack submodule). Copies a file
-or directory that belongs upstream in agentstartstack into that repo's newest
+Run from a CONSUMER session clone (has .agentstack submodule). Copies a file
+or directory that belongs upstream in agentstack into that repo's newest
 session clone -- do not fork it in the consumer.
 
 Usage:
-  ass drop <src> [<dest>]
+  ask drop <src> [<dest>]
 
 Arguments:
-  <src>               file/dir in this clone that belongs in agentstartstack
-  <dest>              path relative to the agentstartstack clone root
+  <src>               file/dir in this clone that belongs in agentstack
+  <dest>              path relative to the agentstack clone root
                       (default: same relative path as <src> here)
 
 Stamps Dropit-Id on single-file drops (when missing) and appends to
-.agentstartstack-dropits in the consumer. Then review + commit in the
-agentstartstack clone and hand off with ass sync. If <src> was a fork created
+.agentstack-dropits in the consumer. Then review + commit in the
+agentstack clone and hand off with ask sync. If <src> was a fork created
 here, delete it from this consumer afterward.
 
 Help:
-  ass drop help
-  ass help drop
+  ask drop help
+  ask help drop
 
-See also: docs/ass.md, workflow.md (Dropit + GUID)
+See also: docs/ask.md, workflow.md (Dropit + GUID)

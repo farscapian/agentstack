@@ -2,7 +2,7 @@
 
 Generic pre-handoff checklist. Host projects extend this in their own `docs/testing.md` with hardware-specific steps.
 
-## Before human approval or ass
+## Before human approval or ask
 
 ### Shell script validation
 

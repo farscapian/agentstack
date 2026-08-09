@@ -4,14 +4,14 @@
 # Usage (from host project):
 #   scripts/init_claude_session.sh [session-clone-path]
 #
-# Requires .agentstartstack.env at the host project root.
+# Requires .agentstack.env at the host project root.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# shellcheck source=lib/agentstartstack-config.sh
-source "${SCRIPT_DIR}/lib/agentstartstack-config.sh"
+# shellcheck source=lib/agentstack-config.sh
+source "${SCRIPT_DIR}/lib/agentstack-config.sh"
 
 info() { printf '[INFO] %s\n' "$*"; }
 ok()   { printf '[OK]   %s\n' "$*"; }
@@ -68,10 +68,10 @@ resolve_repo_root() {
 REPO_ROOT="$(resolve_repo_root "$PATH_ARG")"
 [[ -n "$REPO_ROOT" ]] || err "Not inside a git repo. Pass the session clone path as an argument."
 
-agentstartstack_load_config "$REPO_ROOT" \
-  || err "Missing .agentstartstack.env (run add-to-project.sh, or 'ass adopt' this worktree)"
-agentstartstack_apply_defaults || exit 1
-agentstartstack_resolve_guidance_paths "$REPO_ROOT" || err "Cannot resolve guidance paths"
+agentstack_load_config "$REPO_ROOT" \
+  || err "Missing .agentstack.env (run add-to-project.sh, or 'ask adopt' this worktree)"
+agentstack_apply_defaults || exit 1
+agentstack_resolve_guidance_paths "$REPO_ROOT" || err "Cannot resolve guidance paths"
 
 if [[ "$(readlink -f "$REPO_ROOT")" == "$(readlink -f "$CANONICAL_LOCAL_REPO")" ]]; then
   warn "Current directory is the canonical local repo, not a Claude Code session clone."
@@ -93,11 +93,11 @@ echo ""
 
 # Re-running init re-aligns via a hard reset + clean, which discards uncommitted
 # work. If the session clone is dirty, confirm before destroying it. Exclude
-# .agentstartstack.env: ass adopt writes worktree-specific config into it, so a fresh
+# .agentstack.env: ask adopt writes worktree-specific config into it, so a fresh
 # worktree is "dirty" by that file alone -- it is init-generated, not agent work,
 # and the reset below re-aligns it anyway. Any OTHER dirt is real work.
 WORKTREE_DIRTY=0
-if [[ -n "$(git status --porcelain 2>/dev/null -- . ':(exclude).agentstartstack.env')" ]]; then
+if [[ -n "$(git status --porcelain 2>/dev/null -- . ':(exclude).agentstack.env')" ]]; then
   WORKTREE_DIRTY=1
   warn "Session clone has uncommitted changes; re-aligning will HARD RESET and discard them:"
   git status --short >&2
@@ -126,14 +126,14 @@ git fetch local-sync main
 # would silently drop those from HEAD (recoverable only via reflog). Detect them and
 # -- matching the SessionStart bootstrap's fast-forward-only guarantee -- refuse
 # (non-interactive) or require explicit confirmation (interactive). Land them first:
-# commit in the clone -> ass sync -> only then re-align.
+# commit in the clone -> ask sync -> only then re-align.
 AHEAD_COUNT=$(git rev-list --count local-sync/main..HEAD 2>/dev/null || echo 0)
 if [[ "$AHEAD_COUNT" -gt 0 ]]; then
   warn "Session clone has ${AHEAD_COUNT} commit(s) ahead of local-sync/main not yet landed on canonical;"
   warn "re-aligning will HARD RESET and drop them from HEAD (recoverable only via reflog):"
   git log --oneline local-sync/main..HEAD >&2
   if [[ "$NONINTERACTIVE" == 1 ]]; then
-    err "Refusing to discard unlanded commits in non-interactive mode; land them (ass sync) or align by hand."
+    err "Refusing to discard unlanded commits in non-interactive mode; land them (ask sync) or align by hand."
   fi
   read -r -p "Discard ${AHEAD_COUNT} unlanded commit(s) and re-align? [y/N] " confirm </dev/tty
   if [[ "${confirm,,}" != "y" && "${confirm,,}" != "yes" ]]; then
@@ -156,12 +156,12 @@ if [[ -f .gitmodules ]]; then
   git submodule update --init --recursive
 fi
 
-# Stamp session align time so ass -f can prefer this session over older ones.
+# Stamp session align time so ask -f can prefer this session over older ones.
 # Resolve the real git dir so markers work for a linked worktree (.git is a gitfile
 # -> <canonical>/.git/worktrees/<name>), not just a full clone (.git is a directory).
 GITDIR=$(git -C "$REPO_ROOT" rev-parse --absolute-git-dir 2>/dev/null || echo "${REPO_ROOT}/.git")
-date +%s > "${GITDIR}/agentstartstack-session-init"
-printf '%s\n' claude > "${GITDIR}/agentstartstack-session-agent"
+date +%s > "${GITDIR}/agentstack-session-init"
+printf '%s\n' claude > "${GITDIR}/agentstack-session-agent"
 
 # Harden origin to fetch-only so agents never push to origin -- but ONLY for an
 # independent full clone. A linked git worktree shares canonical's config/remotes,
@@ -175,59 +175,59 @@ case "$GITDIR" in
     ;;
 esac
 
-# Surface a pending agentstartstack bump dropped by ass publish (see workflow.md).
-# Backstop: if there is no watch file but the .agentstartstack submodule is behind
-# its remote (e.g. ass publish deferred an action-bearing bump), surface it anyway.
-if [[ -f "${REPO_ROOT}/.agentstartstack-bump" ]]; then
-  warn "Pending agentstartstack bump: $(head -1 "${REPO_ROOT}/.agentstartstack-bump")"
+# Surface a pending agentstack bump dropped by ask publish (see workflow.md).
+# Backstop: if there is no watch file but the .agentstack submodule is behind
+# its remote (e.g. ask publish deferred an action-bearing bump), surface it anyway.
+if [[ -f "${REPO_ROOT}/.agentstack-bump" ]]; then
+  warn "Pending agentstack bump: $(head -1 "${REPO_ROOT}/.agentstack-bump")"
   warn "  Commits are BLOCKED until you reconcile this consumer and remove the file"
-  warn "  (see docs/workflow.md: 'The .agentstartstack-bump watch file')."
-elif RECONCILE_RANGE=$(agentstartstack_pending_reconcile "$REPO_ROOT"); then
-  if agentstartstack_range_has_consumer_action "$REPO_ROOT" "$RECONCILE_RANGE"; then
-    # Action-bearing bump deferred by ass publish with no in-flight clone to flag.
+  warn "  (see docs/workflow.md: 'The .agentstack-bump watch file')."
+elif RECONCILE_RANGE=$(agentstack_pending_reconcile "$REPO_ROOT"); then
+  if agentstack_range_has_consumer_action "$REPO_ROOT" "$RECONCILE_RANGE"; then
+    # Action-bearing bump deferred by ask publish with no in-flight clone to flag.
     # Drop the watch file now so the pre-commit reminder keeps resurfacing until
     # this agent reconciles -- same persistent flag as the in-flight path. It does
     # not block commits; the bump is handled eventually, not treated as a blocker.
-    agentstartstack_drop_bump_flag "$REPO_ROOT" \
-      "agentstartstack bump pending (deferred by ass publish): ${RECONCILE_RANGE}" \
+    agentstack_drop_bump_flag "$REPO_ROOT" \
+      "agentstack bump pending (deferred by ask publish): ${RECONCILE_RANGE}" \
       "This delta carries CONSUMER-ACTION(s) -- perform each one during reconcile." || true
-    warn "Deferred agentstartstack bump carries CONSUMER-ACTION(s): ${RECONCILE_RANGE}"
-    warn "  Dropped .agentstartstack-bump -- commits are BLOCKED until you reconcile."
+    warn "Deferred agentstack bump carries CONSUMER-ACTION(s): ${RECONCILE_RANGE}"
+    warn "  Dropped .agentstack-bump -- commits are BLOCKED until you reconcile."
     warn "  Read the producer commits oldest-first, run each CONSUMER-ACTION, then bump:"
-    warn "    git -C .agentstartstack log --reverse --format='%H%n%B' ${RECONCILE_RANGE}"
-    warn "  (see docs/workflow.md: 'The .agentstartstack-bump watch file')."
+    warn "    git -C .agentstack log --reverse --format='%H%n%B' ${RECONCILE_RANGE}"
+    warn "  (see docs/workflow.md: 'The .agentstack-bump watch file')."
   else
-    warn "agentstartstack is behind its remote -- reconcile pending (no watch file): ${RECONCILE_RANGE}"
+    warn "agentstack is behind its remote -- reconcile pending (no watch file): ${RECONCILE_RANGE}"
     warn "  Read the producer commits oldest-first, then bump:"
-    warn "    git -C .agentstartstack log --reverse --format='%H%n%B' ${RECONCILE_RANGE}"
-    warn "  (see docs/workflow.md: 'The .agentstartstack-bump watch file')."
+    warn "    git -C .agentstack log --reverse --format='%H%n%B' ${RECONCILE_RANGE}"
+    warn "  (see docs/workflow.md: 'The .agentstack-bump watch file')."
   fi
-elif ACTION_RANGE=$(agentstartstack_pending_consumer_actions "$REPO_ROOT"); then
+elif ACTION_RANGE=$(agentstack_pending_consumer_actions "$REPO_ROOT"); then
   # Pointer is current but CONSUMER-ACTION(s) after the watermark were never done.
   # Hard-block until the actions are performed and the watermark recorded.
-  agentstartstack_drop_bump_flag "$REPO_ROOT" \
-    "Unapplied agentstartstack CONSUMER-ACTION(s): ${ACTION_RANGE}" \
+  agentstack_drop_bump_flag "$REPO_ROOT" \
+    "Unapplied agentstack CONSUMER-ACTION(s): ${ACTION_RANGE}" \
     "Pointer is current; the watermark lags. Run the actions, then .docs/scripts/record-consumer-action-seen.sh <OLD> <NEW> before removing this file." || true
   warn "Unapplied CONSUMER-ACTION(s) -- submodule pointer is current but watermark lags: ${ACTION_RANGE}"
-  warn "  Dropped .agentstartstack-bump -- commits are BLOCKED until you reconcile."
+  warn "  Dropped .agentstack-bump -- commits are BLOCKED until you reconcile."
   warn "  Read the producer commits oldest-first, run each CONSUMER-ACTION, then update:"
-  warn "    git -C .agentstartstack log --reverse --format='%H%n%B' ${ACTION_RANGE}"
+  warn "    git -C .agentstack log --reverse --format='%H%n%B' ${ACTION_RANGE}"
   warn "    .docs/scripts/record-consumer-action-seen.sh <OLD> <NEW>"
   warn "  (see docs/workflow.md: 'CONSUMER-ACTION watermark')."
 fi
 
 # Install the pre-commit reminder (warns but never blocks while
-# .agentstartstack-bump is pending; chains to shellcheck). Shared with
+# .agentstack-bump is pending; chains to shellcheck). Shared with
 # install-githooks.sh so the two converge -- running either installs the same hook.
 "${SCRIPT_DIR}/install-precommit-guard.sh" "$REPO_ROOT"
-info "Pre-commit reminder active (warns but does not block while .agentstartstack-bump pending; chains to shellcheck)."
+info "Pre-commit reminder active (warns but does not block while .agentstack-bump pending; chains to shellcheck)."
 
 # Auto-commit any session work left in the tree (see docs/workflow.md HARD RULES).
 "${SCRIPT_DIR}/auto-commit-session-work.sh" "$REPO_ROOT" || true
 
-# Refresh the human-side ass() wrapper (idempotent managed block in ~/.bash_aliases).
+# Refresh the human-side ask() wrapper (idempotent managed block in ~/.bash_aliases).
 if "${SCRIPT_DIR}/install-shell-aliases.sh"; then
-  info "Shell alias (ass) refreshed; run 'source ~/.bashrc' if it changed."
+  info "Shell alias (ask) refreshed; run 'source ~/.bashrc' if it changed."
 else
   warn "Shell alias install skipped (non-fatal)."
 fi
@@ -247,7 +247,7 @@ GUARD_TIP=""
 if [[ -n "$ACTIVE_GUARD_PGREP" ]]; then
   GUARD_TIP="pgrep -af '${ACTIVE_GUARD_PGREP}'"
 else
-  GUARD_TIP="# see ACTIVE_GUARD_PGREP in .agentstartstack.env"
+  GUARD_TIP="# see ACTIVE_GUARD_PGREP in .agentstack.env"
 fi
 
 cat <<EOF
@@ -257,7 +257,7 @@ Using Claude Code agents efficiently (${DISPLAY_NAME})
 
 AI GIT WORKFLOW (authorized)
   1. Session align -- init_claude_session.sh once per session (you just ran this)
-  2. Handoff       -- human runs ass (never git push origin from agents)
+  2. Handoff       -- human runs ask (never git push origin from agents)
 
 IMPORTANT: Claude Code always edits files in the session clone (under ${AGENT_SESSION_CLONE_PARENT})
   using absolute paths. VS Code opens at ${CANONICAL_LOCAL_REPO} for the human's reference only
@@ -275,10 +275,10 @@ FIRST MESSAGE (copy/paste template below)
 DO NOT
   - Edit files under ${CANONICAL_LOCAL_REPO} -- work only in the session clone.
   - Push to origin (git push origin main) -- HUMAN ONLY.
-  - ass while CLI is running: ${GUARD_TIP}
+  - ask while CLI is running: ${GUARD_TIP}
 
-WHEN HUMAN SAYS "sync" or "ass"
-  cd ${CANONICAL_LOCAL_REPO} && ass    # see ${GENERIC_GUIDANCE_DIR}/ass.md
+WHEN HUMAN SAYS "sync" or "ask"
+  cd ${CANONICAL_LOCAL_REPO} && ask    # see ${GENERIC_GUIDANCE_DIR}/ask.md
 
 ================================================================================
 Suggested first message to paste into the agent:

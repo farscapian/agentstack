@@ -1,8 +1,8 @@
 # CLI conventions (host projects that ship a CLI)
 
-Requirements for any repo that consumes agentstartstack **and** ships a shell CLI
+Requirements for any repo that consumes agentstack **and** ships a shell CLI
 (iotstack, printstack, wrtstack, ...). They are derived from the iotstack
-reference implementation and from `ass` itself. The terminal help-file *layout*
+reference implementation and from `ask` itself. The terminal help-file *layout*
 lives in [cli-help.md](cli-help.md); this file covers the CLI's **structure,
 output, flags, and behavior**. Load both when building or extending a project CLI.
 
@@ -40,7 +40,7 @@ requirements a conforming CLI SHALL meet:
 ## 3. Message helpers with tagged, gated output (SHALL)
 
 - Define `err / ok / warn / info / debug` once, emitting the standard tags
-  `[ERROR] / [OK] / [WARN] / [INFO] / [DEBUG]` (aligns with the agentstartstack
+  `[ERROR] / [OK] / [WARN] / [INFO] / [DEBUG]` (aligns with the agentstack
   `[OK]/[INFO]/[ERR]` output-tag convention in [conventions.md](conventions.md)).
 - Define colors once (`RED/GRN/YLW/BLU/DIM/RST`) and disable them when stdout is
   not a tty or when a `--no-color`/`NO_COLOR` signal is present.
@@ -55,7 +55,7 @@ requirements a conforming CLI SHALL meet:
   identically.
 - Standard global set: `-v/--verbose` and `-q/--quiet` (mutually exclusive),
   `--timestamp`, `--dry-run`, `--json`, and log flags (`--create-log` /
-  `--log-id`, or a `LOG_TO_FILE` env toggle as `ass` uses).
+  `--log-id`, or a `LOG_TO_FILE` env toggle as `ask` uses).
 
 ## 5. Exit codes and actionable errors (SHALL)
 
@@ -97,7 +97,7 @@ requirements a conforming CLI SHALL meet:
 ## 10. Session logging (SHOULD)
 
 - Long-running CLIs SHOULD support teeing console output to a per-command log
-  (`--create-log` / `--log-id`, or `LOG_TO_FILE=1` like `ass`), implying
+  (`--create-log` / `--log-id`, or `LOG_TO_FILE=1` like `ask`), implying
   `--timestamp`. Logs stay ASCII-clean (color auto-disabled when tee'd).
 
 ## 11. Introspection: list and stop running work (SHOULD)
@@ -108,12 +108,12 @@ requirements a conforming CLI SHALL meet:
 ## 12. Per-invocation preamble (SHALL)
 
 - Every consumer CLI SHALL invoke the shared preamble via a single static
-  `eval "$(.agentstartstack/scripts/cli-preamble.sh "$REPO_ROOT")"` at the top of
-  `main()`, before command dispatch, and record `$AGENTSTARTSTACK_CLI_HEAD` as run
+  `eval "$(.agentstack/scripts/cli-preamble.sh "$REPO_ROOT")"` at the top of
+  `main()`, before command dispatch, and record `$AGENTSTACK_CLI_HEAD` as run
   provenance. On a dirty **canonical** repo the preamble auto-commits the working
   tree so `GIT HEAD` documents the exact code that ran (a greppable, discardable
   auto-commit; opt-in undo trap peels it back on completion, configured in
-  `.agentstartstack.env` not the CLI file). It is a strict no-op inside an agent
+  `.agentstack.env` not the CLI file). It is a strict no-op inside an agent
   session clone, keeping the consumer stub permanently static. Full spec, wiring,
   and toggles: **[cli-preamble.md](cli-preamble.md)**.
 
@@ -125,7 +125,7 @@ project docs and root `CLAUDE.md` CLI pointers, then leaves the (judgement)
 reconciliation to you. It edits nothing.
 
 ```bash
-.agentstartstack/scripts/reconcile-cli-guidance.sh
+.agentstack/scripts/reconcile-cli-guidance.sh
 ```
 
 Then: trim project-local CLI conventions now covered generically here, refactor
@@ -137,7 +137,7 @@ the commit introducing this file.)
 
 - **iotstack** -- `iotstack.sh` (entrypoint, `main()` dispatch, message helpers,
   global-argv parser) and `docs/help/*.txt` (help catalog). The fullest example.
-- **ass** -- `scripts/ass.sh` + `scripts/lib/ass-aliases.sh` follow the
+- **ask** -- `scripts/ask.sh` + `scripts/lib/ask-aliases.sh` follow the
   help-file half and the `LOG_TO_FILE` logging pattern.
 
 See also: [cli-help.md](cli-help.md) (help-file layout), [conventions.md](conventions.md)

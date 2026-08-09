@@ -2,5 +2,5 @@
 *~
 .DS_Store
 
-# Per-machine workflow identity (see templates/.agentstartstack.env.example)
-.agentstartstack.env
+# Per-machine workflow identity (see templates/.agentstack.env.example)
+.agentstack.env

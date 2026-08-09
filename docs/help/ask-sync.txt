@@ -1,29 +1,29 @@
-ass sync -- local-sync handoff (session clone -> canonical)
+ask sync -- local-sync handoff (session clone -> canonical)
 
-Pwd-oriented: cd to the canonical repo or a session clone, then run ass sync.
+Pwd-oriented: cd to the canonical repo or a session clone, then run ask sync.
 Auto-syncs session clones behind canonical (before and after handoff), checks
 canonical vs origin/main, picks the session clone farthest ahead of canonical,
 and pushes to local-sync. Exits cleanly when nothing is ahead of canonical.
 
 Usage:
-  ass sync
-  ass sync -f
-  ass sync --stashes
+  ask sync
+  ask sync -f
+  ask sync --stashes
 
 Subcommands:
 
   all                 align every session clone behind canonical
 
 Options:
-  -f, --force         Ignore session clones initialized before the last ass;
+  -f, --force         Ignore session clones initialized before the last ask;
                       among the rest, pick farthest ahead of canonical (tie:
                       newest commit on main).
   --stashes           Opt in to canonical stash prompts during handoff.
 
 Help:
-  ass sync help
-  ass sync all help
-  ass help sync
-  ass help sync all
+  ask sync help
+  ask sync all help
+  ask help sync
+  ask help sync all
 
-See also: docs/help/ass-sync-all.txt, docs/ass.md
+See also: docs/help/ask-sync-all.txt, docs/ask.md

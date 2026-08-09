@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # session-clones.sh -- single source for agent session worktree discovery.
 #
-# All ass commands that need session worktrees MUST call agent_session_clones_list().
-# Same function, same order everywhere (newest commit on main first; ass status #1).
+# All ask commands that need session worktrees MUST call agent_session_clones_list().
+# Same function, same order everywhere (newest commit on main first; ask status #1).
 # Worktrees are matched by git origin URL under AGENT_SESSION_CLONE_PARENT (any depth
 # up to 6 path segments below each parent; no directory-naming scheme assumed).
 #
-# ass does NOT create worktrees -- grok and claude create their own under
+# ask does NOT create worktrees -- grok and claude create their own under
 # ~/.grok/worktrees and ~/.claude/worktrees. A discovered worktree may be a full
 # clone (.git is a directory) or a linked git worktree (.git is a gitfile pointing
-# into <canonical>/.git/worktrees/); both are supported. Consumer .agentstartstack
+# into <canonical>/.git/worktrees/); both are supported. Consumer .agentstack
 # submodule checkouts (.git -> .git/modules/) are excluded. Make an agent worktree
-# ass-aware with 'ass adopt'; list unrecognized ones with 'ass discover'.
+# ask-aware with 'ask adopt'; list unrecognized ones with 'ask discover'.
 #
 # shellcheck shell=bash
 
@@ -27,15 +27,15 @@ fi
 export AGENT_SESSION_CLONE_PARENT
 
 # Absolute git dir for a repo or worktree. For a linked git worktree (.git is a
-# gitfile) this is <canonical>/.git/worktrees/<name>, NOT <path>/.git -- so ass
-# markers (agentstartstack-session-init/-agent) must be read/written here, not under
+# gitfile) this is <canonical>/.git/worktrees/<name>, NOT <path>/.git -- so ask
+# markers (agentstack-session-init/-agent) must be read/written here, not under
 # <path>/.git which is a file. Falls back to <path>/.git if git cannot resolve it.
 _agent_session_gitdir() {
   git -C "$1" rev-parse --absolute-git-dir 2>/dev/null || printf '%s\n' "${1}/.git"
 }
 
 # True if $1 is a LINKED git worktree (git dir is <canonical>/.git/worktrees/<name>),
-# which shares canonical's config/remotes -- so ass must NOT harden origin or push a
+# which shares canonical's config/remotes -- so ask must NOT harden origin or push a
 # local-sync handoff there. False for an independent full clone (its own .git dir).
 _agent_session_is_linked_worktree() {
   case "$(_agent_session_gitdir "$1")" in
@@ -46,8 +46,8 @@ _agent_session_is_linked_worktree() {
 
 # True for agent session worktree roots: a full clone (.git is a directory) or a
 # linked git worktree (.git is a gitfile -> <canonical>/.git/worktrees/<name>).
-# Excludes consumer .agentstartstack submodule checkouts (git dir is .git/modules/*)
-# and any dir literally named .agentstartstack. Origin matching is enforced by the
+# Excludes consumer .agentstack submodule checkouts (git dir is .git/modules/*)
+# and any dir literally named .agentstack. Origin matching is enforced by the
 # caller (agent_session_clones_list), so no directory-naming scheme is assumed.
 _agent_session_clone_is_valid() {
   local candidate="$1"
@@ -55,7 +55,7 @@ _agent_session_clone_is_valid() {
 
   candidate=$(readlink -f "$candidate")
   [[ -n "$candidate" && -d "$candidate" ]] || return 1
-  [[ "$(basename "$candidate")" != ".agentstartstack" ]] || return 1
+  [[ "$(basename "$candidate")" != ".agentstack" ]] || return 1
   [[ -e "${candidate}/.git" ]] || return 1
 
   # Resolve the real git dir to classify: full clone (.git dir), linked worktree
@@ -75,7 +75,7 @@ _agent_session_clone_sort_key() {
   local clone="$1"
   local v base gitdir marker
   gitdir=$(_agent_session_gitdir "$clone")
-  marker="${gitdir}/agentstartstack-session-init"
+  marker="${gitdir}/agentstack-session-init"
   if [[ -f "$marker" ]]; then
     v=$(tr -d '[:space:]' < "$marker" 2>/dev/null)
     [[ "$v" =~ ^[0-9]+$ ]] && { printf '%s\n' "$v"; return 0; }
@@ -89,9 +89,9 @@ _agent_session_clone_sort_key() {
 #
 # WANT: canonical git origin URL (exact string match to each worktree's origin remote).
 # Prints absolute worktree paths, one per line, newest commit on main first. Deduped.
-# Full clones and linked git worktrees; not nested .agentstartstack submodules.
+# Full clones and linked git worktrees; not nested .agentstack submodules.
 # Ties on commit time (e.g. all aligned to the same canonical HEAD) break by newest
-# session, so ass status #1 is the active/most-recent worktree.
+# session, so ask status #1 is the active/most-recent worktree.
 agent_session_clones_list() {
   local want="$1" parents base candidate got gitref
   declare -A seen=()

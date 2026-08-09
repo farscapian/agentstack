@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Replace common Unicode characters with ASCII equivalents in repo text files.
 
-Canonical home: the agentstartstack template repo. Host projects consume it via
-the .agentstartstack submodule; do not fork a local copy -- fix it here so the
+Canonical home: the agentstack template repo. Host projects consume it via
+the .agentstack submodule; do not fork a local copy -- fix it here so the
 correction flows downstream with the next submodule bump.
 
 REPLACEMENTS keys are written as backslash-u escape sequences on purpose: that keeps this

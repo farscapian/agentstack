@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Load .agentstartstack.env from a host project repo root.
+# Load .agentstack.env from a host project repo root.
 # Sourced by init scripts; do not execute directly.
 
-agentstartstack_load_config() {
+agentstack_load_config() {
   local start_dir="${1:-}"
   local dir config_file
 
@@ -12,25 +12,25 @@ agentstartstack_load_config() {
   dir="$(readlink -f "$start_dir")"
 
   while [[ "$dir" != "/" ]]; do
-    config_file="${dir}/.agentstartstack.env"
+    config_file="${dir}/.agentstack.env"
     if [[ -f "$config_file" ]]; then
       # shellcheck source=/dev/null
       source "$config_file"
-      AGENTSTARTSTACK_HOST_ROOT="$dir"
-      AGENTSTARTSTACK_CONFIG_FILE="$config_file"
+      AGENTSTACK_HOST_ROOT="$dir"
+      AGENTSTACK_CONFIG_FILE="$config_file"
       return 0
     fi
     dir="$(dirname "$dir")"
   done
 
-  agentstartstack_infer_config "$start_dir" && return 0
+  agentstack_infer_config "$start_dir" && return 0
   return 1
 }
 
-# Infer identity when .agentstartstack.env is missing (template repo or legacy clone).
+# Infer identity when .agentstack.env is missing (template repo or legacy clone).
 # Session clones: prefer local-sync -> canonical; copy canonical .env when present.
 # Template canonical: synthesize PROJECT_NAME and paths from the repo tree.
-agentstartstack_infer_config() {
+agentstack_infer_config() {
   local start_dir="${1:-}" dir canonical origin env_file
 
   [[ -n "$start_dir" ]] || return 1
@@ -43,28 +43,28 @@ agentstartstack_infer_config() {
     [[ -n "$canonical" ]] && canonical="$(readlink -f "$canonical")"
   fi
 
-  if [[ -n "$canonical" && -f "${canonical}/.agentstartstack.env" ]]; then
+  if [[ -n "$canonical" && -f "${canonical}/.agentstack.env" ]]; then
     # shellcheck source=/dev/null
-    source "${canonical}/.agentstartstack.env"
-    AGENTSTARTSTACK_HOST_ROOT="$dir"
-    AGENTSTARTSTACK_CONFIG_FILE="${canonical}/.agentstartstack.env"
+    source "${canonical}/.agentstack.env"
+    AGENTSTACK_HOST_ROOT="$dir"
+    AGENTSTACK_CONFIG_FILE="${canonical}/.agentstack.env"
     CANONICAL_LOCAL_REPO="$(readlink -f "$canonical")"
     return 0
   fi
 
-  env_file="${dir}/.agentstartstack.env"
+  env_file="${dir}/.agentstack.env"
   if [[ -f "$env_file" ]]; then
     # shellcheck source=/dev/null
     source "$env_file"
-    AGENTSTARTSTACK_HOST_ROOT="$dir"
-    AGENTSTARTSTACK_CONFIG_FILE="$env_file"
+    AGENTSTACK_HOST_ROOT="$dir"
+    AGENTSTACK_CONFIG_FILE="$env_file"
     return 0
   fi
 
-  # Template repo (agentstartstack itself) or a worktree before ass adopt writes .env.
+  # Template repo (agentstack itself) or a worktree before ask adopt writes .env.
   if [[ -f "${dir}/scripts/init_grok_session.sh" && -d "${dir}/docs" ]]; then
-    AGENTSTARTSTACK_HOST_ROOT="$dir"
-    AGENTSTARTSTACK_CONFIG_FILE=""
+    AGENTSTACK_HOST_ROOT="$dir"
+    AGENTSTACK_CONFIG_FILE=""
     PROJECT_NAME="$(basename "$dir")"
     DISPLAY_NAME="$PROJECT_NAME"
     CANONICAL_LOCAL_REPO="$dir"
@@ -74,8 +74,8 @@ agentstartstack_infer_config() {
 
   if [[ -n "$canonical" && -f "${canonical}/scripts/init_grok_session.sh" \
         && -d "${canonical}/docs" ]]; then
-    AGENTSTARTSTACK_HOST_ROOT="$dir"
-    AGENTSTARTSTACK_CONFIG_FILE=""
+    AGENTSTACK_HOST_ROOT="$dir"
+    AGENTSTACK_CONFIG_FILE=""
     PROJECT_NAME="$(basename "$canonical")"
     DISPLAY_NAME="$PROJECT_NAME"
     CANONICAL_LOCAL_REPO="$canonical"
@@ -86,7 +86,7 @@ agentstartstack_infer_config() {
   return 1
 }
 
-agentstartstack_apply_defaults() {
+agentstack_apply_defaults() {
   PROJECT_NAME="${PROJECT_NAME:-}"
   DISPLAY_NAME="${DISPLAY_NAME:-$PROJECT_NAME}"
   CANONICAL_LOCAL_REPO="${CANONICAL_LOCAL_REPO:-}"
@@ -94,15 +94,15 @@ agentstartstack_apply_defaults() {
   ACTIVE_GUARD_PGREP="${ACTIVE_GUARD_PGREP:-}"
 
   if [[ -z "$PROJECT_NAME" ]]; then
-    echo "[ERR]  PROJECT_NAME not set in .agentstartstack.env" >&2
+    echo "[ERR]  PROJECT_NAME not set in .agentstack.env" >&2
     return 1
   fi
 
-  # Default the canonical repo to the host project root (where .agentstartstack.env
+  # Default the canonical repo to the host project root (where .agentstack.env
   # lives) -- no assumption about where the human keeps their checkouts. Override
-  # by setting CANONICAL_LOCAL_REPO in .agentstartstack.env.
+  # by setting CANONICAL_LOCAL_REPO in .agentstack.env.
   if [[ -z "$CANONICAL_LOCAL_REPO" ]]; then
-    CANONICAL_LOCAL_REPO="${AGENTSTARTSTACK_HOST_ROOT:-}"
+    CANONICAL_LOCAL_REPO="${AGENTSTACK_HOST_ROOT:-}"
   fi
 
   CANONICAL_LOCAL_REPO="$(cd "$CANONICAL_LOCAL_REPO" 2>/dev/null && pwd)" || {
@@ -112,7 +112,7 @@ agentstartstack_apply_defaults() {
 
   # Colon-separated parent dirs under which agent session worktrees live -- the
   # agents' own defaults (~/.claude/worktrees, ~/.grok/worktrees). Single source of
-  # truth for both the init scripts and ass's worktree discovery (which matches by
+  # truth for both the init scripts and ask's worktree discovery (which matches by
   # git origin URL -- no project-specific subdir naming assumed).
   AGENT_SESSION_CLONE_PARENT="${AGENT_SESSION_CLONE_PARENT:-${HOME}/.claude/worktrees:${HOME}/.grok/worktrees}"
 
@@ -120,12 +120,16 @@ agentstartstack_apply_defaults() {
 }
 
 # Set GENERIC_GUIDANCE_DIR and PROJECT_GUIDANCE_DIR from host repo layout.
-agentstartstack_resolve_guidance_paths() {
-  local root="${1:-${AGENTSTARTSTACK_HOST_ROOT:-}}"
+agentstack_resolve_guidance_paths() {
+  local root="${1:-${AGENTSTACK_HOST_ROOT:-}}"
 
   [[ -n "$root" ]] || return 1
 
   # Generic guidance: the submodule's docs (consumer) or this template's own.
+  # The nested/bare "agentstartstack" branches below detect genuinely old,
+  # not-yet-migrated consumer layouts (pre-dating both the docs/ flattening
+  # and the agentstartstack -> agentstack rename) -- they must keep matching
+  # the literal old on-disk directory name, not today's brand.
   if [[ -d "${root}/.agentstartstack/agentstartstack" ]]; then
     GENERIC_GUIDANCE_DIR=".agentstartstack/agentstartstack"
   elif [[ -d "${root}/agentstartstack/agentstartstack" ]]; then
@@ -137,7 +141,7 @@ agentstartstack_resolve_guidance_paths() {
   elif [[ -d "${root}/agentstartstack" ]]; then
     GENERIC_GUIDANCE_DIR="agentstartstack"
   else
-    echo "[ERR]  No agentstartstack guidance directory found under: $root" >&2
+    echo "[ERR]  No agentstack guidance directory found under: $root" >&2
     return 1
   fi
 
@@ -155,16 +159,16 @@ agentstartstack_resolve_guidance_paths() {
   return 0
 }
 
-# Backstop for the bump-delta protocol: detect a pending agentstartstack reconcile
-# even when no .agentstartstack-bump watch file is present -- e.g. ass publish
+# Backstop for the bump-delta protocol: detect a pending agentstack reconcile
+# even when no .agentstack-bump watch file is present -- e.g. ask publish
 # deferred an action-bearing bump (it does not auto-commit those). Echoes the
-# range "OLD..NEW" and returns 0 if the .agentstartstack submodule is behind its
+# range "OLD..NEW" and returns 0 if the .agentstack submodule is behind its
 # remote; returns 1 (no output) otherwise, including the template repo (no
 # submodule) and offline.
-agentstartstack_pending_reconcile() {
-  local root="${1:-${AGENTSTARTSTACK_HOST_ROOT:-}}"
+agentstack_pending_reconcile() {
+  local root="${1:-${AGENTSTACK_HOST_ROOT:-}}"
   local sub head upstream
-  sub="${root}/.agentstartstack"
+  sub="${root}/.agentstack"
 
   [[ -e "${sub}/.git" ]] || return 1
   git -C "$sub" fetch -q origin main 2>/dev/null || return 1
@@ -180,21 +184,21 @@ agentstartstack_pending_reconcile() {
 }
 
 # True if commit $2 in repo $1 carries a CONSUMER-ACTION: line in its message.
-agentstartstack_commit_has_consumer_action() {
+agentstack_commit_has_consumer_action() {
   local repo="$1" sha="$2"
   git -C "$repo" log -1 --format='%B' "$sha" 2>/dev/null \
     | grep -q '^[[:space:]]*CONSUMER-ACTION:'
 }
 
 # Echo the newest (latest) producer commit in $2 that carries CONSUMER-ACTION:.
-# $1 = path to .agentstartstack checkout; $2 = git revision range (e.g. OLD..NEW).
-agentstartstack_latest_action_commit_in_range() {
+# $1 = path to .agentstack checkout; $2 = git revision range (e.g. OLD..NEW).
+agentstack_latest_action_commit_in_range() {
   local sub="$1" range="$2" sha last=""
 
   [[ -n "$range" ]] || return 1
   while IFS= read -r sha; do
     [[ -n "$sha" ]] || continue
-    if agentstartstack_commit_has_consumer_action "$sub" "$sha"; then
+    if agentstack_commit_has_consumer_action "$sub" "$sha"; then
       last="$sha"
     fi
   done < <(git -C "$sub" log --reverse --format='%H' "$range" 2>/dev/null)
@@ -204,9 +208,9 @@ agentstartstack_latest_action_commit_in_range() {
 
 # Read the consumer's CONSUMER-ACTION watermark (full SHA) from repo root.
 # Echoes nothing and returns 1 when missing or invalid.
-agentstartstack_read_action_seen() {
-  local root="${1:-${AGENTSTARTSTACK_HOST_ROOT:-}}"
-  local seen_file="${root}/.agentstartstack-action-seen" seen
+agentstack_read_action_seen() {
+  local root="${1:-${AGENTSTACK_HOST_ROOT:-}}"
+  local seen_file="${root}/.agentstack-action-seen" seen
 
   [[ -f "$seen_file" ]] || return 1
   seen=$(tr -d '[:space:]' < "$seen_file")
@@ -216,30 +220,30 @@ agentstartstack_read_action_seen() {
 
 # After reconciling OLD..NEW, record the latest action-bearing producer commit.
 # No-op when the delta has no CONSUMER-ACTION commits. Returns 0 either way.
-agentstartstack_record_action_seen_from_delta() {
+agentstack_record_action_seen_from_delta() {
   local root="$1" old="$2" new="$3"
-  local sub="${root}/.agentstartstack" latest
+  local sub="${root}/.agentstack" latest
 
   [[ -e "${sub}/.git" ]] || return 1
-  latest=$(agentstartstack_latest_action_commit_in_range "$sub" "${old}..${new}") || true
+  latest=$(agentstack_latest_action_commit_in_range "$sub" "${old}..${new}") || true
   [[ -n "$latest" ]] || return 0
 
-  printf '%s\n' "$latest" > "${root}/.agentstartstack-action-seen"
+  printf '%s\n' "$latest" > "${root}/.agentstack-action-seen"
   return 0
 }
 
 # Backstop: submodule pointer is current but CONSUMER-ACTION(s) after the recorded
 # watermark were never performed (e.g. a pre-action-aware blind bump). Echoes
 # "OLD..NEW" for the pending action delta and returns 0; returns 1 otherwise.
-agentstartstack_pending_consumer_actions() {
-  local root="${1:-${AGENTSTARTSTACK_HOST_ROOT:-}}"
-  local sub="${root}/.agentstartstack" head seen seen_file range start
+agentstack_pending_consumer_actions() {
+  local root="${1:-${AGENTSTACK_HOST_ROOT:-}}"
+  local sub="${root}/.agentstack" head seen seen_file range start
 
   [[ -e "${sub}/.git" ]] || return 1
   head=$(git -C "$sub" rev-parse HEAD 2>/dev/null) || return 1
 
   seen=""
-  if seen_file=$(agentstartstack_read_action_seen "$root" 2>/dev/null); then
+  if seen_file=$(agentstack_read_action_seen "$root" 2>/dev/null); then
     seen="$seen_file"
   fi
 
@@ -274,12 +278,12 @@ agentstartstack_pending_consumer_actions() {
   return 0
 }
 
-# True if any producer commit in range $2 (evaluated in the .agentstartstack
+# True if any producer commit in range $2 (evaluated in the .agentstack
 # submodule under root $1) carries a CONSUMER-ACTION: line. Returns 1 otherwise
 # (including a missing submodule or unfetched range).
-agentstartstack_range_has_consumer_action() {
+agentstack_range_has_consumer_action() {
   local root="$1" range="$2"
-  local sub="${root}/.agentstartstack"
+  local sub="${root}/.agentstack"
 
   [[ -n "$range" ]] || return 1
   [[ -e "${sub}/.git" ]] || return 1
@@ -287,18 +291,18 @@ agentstartstack_range_has_consumer_action() {
     | grep -q '^[[:space:]]*CONSUMER-ACTION:'
 }
 
-# Drop the .agentstartstack-bump watch file at repo root $1 so the pre-commit
+# Drop the .agentstack-bump watch file at repo root $1 so the pre-commit
 # reminder keeps resurfacing on every commit until the agent reconciles and
 # removes it (it never blocks the commit). This is the init-side backstop for a
 # deferred action-bearing bump when there was no
-# in-flight clone for ass publish to flag at publish time. Mirrors the writer in
-# ass-aliases.sh (_ass_publish_flag_clone): excluded via .git/info/exclude so it
+# in-flight clone for ask publish to flag at publish time. Mirrors the writer in
+# ask-aliases.sh (_ask_publish_flag_clone): excluded via .git/info/exclude so it
 # never shows in git status, is never committed, and survives reset --hard +
 # clean -fd. $2 is a one-line headline; $3 (optional) is extra guidance appended
 # before the footer. No-op returning 1 if a watch file already exists.
-agentstartstack_drop_bump_flag() {
+agentstack_drop_bump_flag() {
   local root="$1" headline="$2" extra="${3:-}"
-  local flag="${root}/.agentstartstack-bump"
+  local flag="${root}/.agentstack-bump"
   local exclude="${root}/.git/info/exclude"
 
   [[ -f "$flag" ]] && return 1
@@ -306,15 +310,15 @@ agentstartstack_drop_bump_flag() {
   # niche linked-worktree case (.git is a gitfile), where handoff is manual.
   if [[ -d "${root}/.git" ]]; then
     mkdir -p "${root}/.git/info"
-    grep -qxF '/.agentstartstack-bump' "$exclude" 2>/dev/null \
-      || printf '/.agentstartstack-bump\n' >> "$exclude"
+    grep -qxF '/.agentstack-bump' "$exclude" 2>/dev/null \
+      || printf '/.agentstack-bump\n' >> "$exclude"
   fi
   {
     printf '%s\n\n' "$headline"
     printf '%s\n' "Do NOT just bump the pointer. Read the producer commits you are adopting,"
     printf '%s\n' "reconcile this consumer (wrappers, hooks, docs, config), run every"
     printf '%s\n' "CONSUMER-ACTION in the delta, then commit and remove this file. Procedure:"
-    printf '%s\n' "  docs/workflow.md -> \"The .agentstartstack-bump watch file\""
+    printf '%s\n' "  docs/workflow.md -> \"The .agentstack-bump watch file\""
     [[ -n "$extra" ]] && printf '\n%s\n' "$extra"
     printf '\n%s\n' "Dropped by init_*_session.sh backstop at $(date -Is)."
   } > "$flag"

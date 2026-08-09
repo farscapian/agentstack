@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install-session-start-hook.sh -- wire the Claude Code SessionStart bootstrap
 # hook into a repo's .claude/settings.json (idempotent). Works for a consumer
-# repo (bootstrap under the .agentstartstack submodule) and for the agentstartstack
+# repo (bootstrap under the .agentstack submodule) and for the agentstack
 # template repo itself (bootstrap under its own scripts/).
 #
 # The hook runs scripts/claude-session-bootstrap.sh at every session start, which
@@ -12,7 +12,7 @@
 # Usage: install-session-start-hook.sh [consumer-repo-root]
 #   Defaults to the current git toplevel. Run it from (or point it at) the
 #   consumer repo -- in an agent session, the consumer session clone -- so the
-#   committed .claude/settings.json flows to canonical via ass.
+#   committed .claude/settings.json flows to canonical via ask.
 #
 # Requires jq. Safe to re-run: a matching SessionStart hook is not duplicated.
 
@@ -27,15 +27,15 @@ command -v jq >/dev/null 2>&1 || err "jq is required (install jq, then re-run)."
 ROOT="${1:-$(git rev-parse --show-toplevel 2>/dev/null || true)}"
 [[ -n "$ROOT" ]] || err "Not inside a git repo; pass the consumer repo root."
 ROOT="$(cd "$ROOT" && pwd)"
-# Accept two layouts: a consumer repo (bootstrap under the .agentstartstack
-# submodule) or the agentstartstack template repo itself (bootstrap under its own
+# Accept two layouts: a consumer repo (bootstrap under the .agentstack
+# submodule) or the agentstack template repo itself (bootstrap under its own
 # scripts/). Either is valid; only reject a repo that has neither.
-if [[ -x "${ROOT}/.agentstartstack/scripts/claude-session-bootstrap.sh" ]]; then
-  info "Consumer repo detected (.agentstartstack submodule)."
+if [[ -x "${ROOT}/.agentstack/scripts/claude-session-bootstrap.sh" ]]; then
+  info "Consumer repo detected (.agentstack submodule)."
 elif [[ -x "${ROOT}/scripts/claude-session-bootstrap.sh" ]]; then
-  info "agentstartstack template repo detected (self-install)."
+  info "agentstack template repo detected (self-install)."
 else
-  err "No claude-session-bootstrap.sh under ${ROOT}/.agentstartstack/scripts or ${ROOT}/scripts; is this a consumer or the template repo?"
+  err "No claude-session-bootstrap.sh under ${ROOT}/.agentstack/scripts or ${ROOT}/scripts; is this a consumer or the template repo?"
 fi
 
 SETTINGS_DIR="${ROOT}/.claude"
@@ -44,10 +44,10 @@ mkdir -p "$SETTINGS_DIR"
 [[ -f "$SETTINGS" ]] || printf '{}\n' > "$SETTINGS"
 
 # Resolve the bootstrap via CLAUDE_PROJECT_DIR (set by the harness for hooks),
-# falling back to the git toplevel. Try the consumer path (.agentstartstack
+# falling back to the git toplevel. Try the consumer path (.agentstack
 # submodule) first, then the template repo's own scripts/; no-op if neither is
 # present or executable, so a hook hiccup never fails the session.
-CMD='d="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}"; for f in "$d/.agentstartstack/scripts/claude-session-bootstrap.sh" "$d/scripts/claude-session-bootstrap.sh"; do [ -x "$f" ] && { bash "$f"; break; }; done; true'
+CMD='d="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}"; for f in "$d/.agentstack/scripts/claude-session-bootstrap.sh" "$d/scripts/claude-session-bootstrap.sh"; do [ -x "$f" ] && { bash "$f"; break; }; done; true'
 
 if jq -e '[.hooks.SessionStart[]?.hooks[]?.command // empty] | any(test("claude-session-bootstrap\\.sh"))' \
      "$SETTINGS" >/dev/null 2>&1; then

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # cli-postamble.sh -- EXIT-trap companion to cli-preamble.sh (undo mode only).
 #
-# A consumer CLI that ran cli-preamble.sh with AGENTSTARTSTACK_CLI_AUTOCOMMIT_UNDO=1
+# A consumer CLI that ran cli-preamble.sh with AGENTSTACK_CLI_AUTOCOMMIT_UNDO=1
 # registers this as an EXIT trap:
 #
-#   trap '.agentstartstack/scripts/cli-postamble.sh' EXIT
+#   trap '.agentstack/scripts/cli-postamble.sh' EXIT
 #
 # When the command finishes it peels the auto-commit back with a soft reset,
 # restoring the working tree to the uncommitted state the user had before the run
@@ -20,7 +20,7 @@
 
 set -uo pipefail
 
-AGENTSTARTSTACK_UNDO_STATE="agentstartstack-cli-undo"
+AGENTSTACK_UNDO_STATE="agentstack-cli-undo"
 
 warn() { printf '[WARN] %s\n' "$*" >&2; }
 info() { printf '[INFO] %s\n' "$*" >&2; }
@@ -30,7 +30,7 @@ main() {
   repo="$(cd "${1:-.}" && git rev-parse --show-toplevel 2>/dev/null)" || return 0
   gitdir="$(git -C "$repo" rev-parse --git-dir 2>/dev/null)" || return 0
   [[ "$gitdir" = /* ]] || gitdir="${repo}/${gitdir}"
-  state="${gitdir}/${AGENTSTARTSTACK_UNDO_STATE}"
+  state="${gitdir}/${AGENTSTACK_UNDO_STATE}"
 
   [[ -f "$state" ]] || return 0   # no undo armed; nothing to do
 

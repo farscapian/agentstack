@@ -1,0 +1,26 @@
+ask up -- local-sync with canonical local repo, then git push origin main
+
+Pwd-oriented: cd to the canonical repo or a session clone, then run ask up.
+Runs ask sync (handoff), then git push origin main from canonical.
+
+Usage:
+  ask up
+  ask up -f
+  ask up --stashes
+
+Subcommands:
+
+  trim                consolidate and prune stale session clones
+
+Options:
+  -f, --force         See ask sync help. Prefer when handing off from a fresh session.
+  --stashes           See ask sync help. Opt in to canonical stash prompts during handoff.
+
+Help:
+  ask up help
+  ask up trim help
+  ask help up
+  ask help up trim
+
+To publish the template and bump consumer repos, see: ask publish
+See also: docs/help/ask-up-trim.txt, docs/help/ask-publish.txt
