@@ -1,4 +1,4 @@
-ask -- AgentStack handoff CLI
+ask -- aGENTsTACk handoff CLI
 
 Pwd-oriented: cd to the canonical repo or a session clone, then run a subcommand.
 

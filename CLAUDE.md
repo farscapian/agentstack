@@ -9,7 +9,7 @@ Host projects that include this repo as a submodule should use their own root `C
 ## Quick rules
 
 - **FIRST, before any edit:** an agent's first order of business after reading this index is to set up its own session worktree and work there -- never edit canonical. ask does not create worktrees; grok/claude create their own under `~/.grok/worktrees` / `~/.claude/worktrees`, then `ask adopt <path>` (or `ask discover --adopt`) makes it ask-aware and aligns it. Confirm you are in that worktree before your first edit. (See `docs/workflow.md`.)
-- Branding: always lowercase `agentstack`
+- Branding: always lowercase `agentstack`, except when naming the command-line utility itself, styled `aGENTsTACk`
 - Text: ASCII-only in docs, logs, help, and code comments
 - Agents work in session clones, NOT in the canonical local repo (see `docs/workflow.md`)
 - New Grok session: run host project's `scripts/init_grok_session.sh` (wraps `agentstack/scripts/`)
@@ -22,7 +22,7 @@ Host projects that include this repo as a submodule should use their own root `C
 |------|-----------|
 | [docs/submodule-integration.md](docs/submodule-integration.md) | Wiring this repo into a host project |
 | [docs/workflow.md](docs/workflow.md) | Repos, agent session clones, git sync, commit policy |
-| [docs/ask.md](docs/ask.md) | `ask` / `ask up` -- AgentStack handoff CLI |
+| [docs/ask.md](docs/ask.md) | `ask` / `ask up` -- aGENTsTACk handoff CLI |
 | [docs/cli-help.md](docs/cli-help.md) | `ask` help menu files (`docs/help/*.txt`) |
 | [docs/cli-conventions.md](docs/cli-conventions.md) | Requirements for a host project that ships its own CLI |
 | [docs/cli-preamble.md](docs/cli-preamble.md) | Per-invocation CLI preamble: dirty-tree auto-commit for reproducible HEAD (canonical only) |

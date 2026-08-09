@@ -126,7 +126,7 @@ agentstack template repo itself (no `.agentstack.env` at canonical).
 
 ## Branding
 
-Always lowercase **agentstack** in docs and messages (never Agent Start Stack / AgentStack).
+Always lowercase **agentstack** in docs and messages (never Agent Start Stack / AgentStack) -- except when naming the command-line utility itself, styled **aGENTsTACk** (e.g. "the aGENTsTACk handoff CLI").
 
 ## Maintenance
 
