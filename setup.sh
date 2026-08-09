@@ -23,6 +23,17 @@ INSTALLER="${REPO_ROOT}/scripts/install-shell-aliases.sh"
 info "Ensuring the 'ask' command is available..."
 bash "$INSTALLER"
 
+# -- Git receive config -------------------------------------------------------
+# ask sync/up local-syncs into this repo's checked-out branch; without this,
+# git refuses the push with "refusing to update checked out branch".
+
+if git -C "$REPO_ROOT" config --get receive.denyCurrentBranch >/dev/null 2>&1; then
+  info "receive.denyCurrentBranch already set"
+else
+  git -C "$REPO_ROOT" config receive.denyCurrentBranch updateInstead
+  ok "Set receive.denyCurrentBranch = updateInstead"
+fi
+
 ok "'ask' is wired up. Load it into your current shell with:"
 info "  source ~/.bashrc"
 info "Then verify with: ask help"
