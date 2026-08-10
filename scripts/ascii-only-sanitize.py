@@ -18,7 +18,9 @@ import os
 import re
 import sys
 
-SKIP_DIRS = {".git", ".esphome", "__pycache__", "node_modules", ".pio"}
+# .agentstack: the submodule mount in host projects -- never dirty it from a
+# consumer repo run; fixups there belong upstream in this template repo instead.
+SKIP_DIRS = {".git", ".esphome", "__pycache__", "node_modules", ".pio", ".agentstack"}
 SKIP_BASENAMES = {"ascii-only-sanitize.py"}
 SKIP_EXT = {
     ".ttf", ".bin", ".png", ".jpg", ".gif", ".webp", ".ico", ".woff", ".woff2",
