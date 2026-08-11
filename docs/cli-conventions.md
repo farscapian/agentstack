@@ -13,6 +13,13 @@ deviate only with reason. All CLI text stays ASCII-only (see [conventions.md](co
 
 - One executable `<project>.sh` with `set -euo pipefail`, invoked as a bare
   `<project>` command via an alias, symlink, or thin wrapper.
+- When invocation is via symlink, `SCRIPT_DIR` SHALL be derived through
+  `readlink -f` before `dirname`, not `dirname "${BASH_SOURCE[0]}"` alone:
+  `BASH_SOURCE[0]` is the symlink's own path (e.g. `/usr/local/bin/<project>`),
+  not its target, so a bare `dirname` resolves to the symlink's directory
+  instead of the repo root and breaks every path built from `SCRIPT_DIR`
+  (iotstack's entrypoint already does this correctly; use it as the pattern):
+  `SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"`.
 - Guard the entrypoint so it can be sourced for tests:
   `if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then main "$@"; fi`.
 - `main()` normalizes global flags (see 4), then dispatches with
