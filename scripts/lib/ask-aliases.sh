@@ -561,6 +561,64 @@ try: print(json.load(open(sys.argv[1])).get("session_summary",""))
 except Exception: pass' "$newest" 2>/dev/null
 }
 
+# Chronological title history (oldest first) for every Claude session that has
+# touched this clone -- one line per session, tab-separated "<when>\t<title>".
+# Consecutive duplicate titles are collapsed. Same file-discovery rule as
+# _ask_claude_session_title, but folds over every matching transcript instead
+# of only the newest.
+_ask_claude_session_title_history() {
+  local clone="$1" prev=""
+  clone=$(readlink -f "$clone")
+  grep -lF "$clone" "$HOME"/.claude/projects/*/*.jsonl 2>/dev/null \
+    | while IFS= read -r f; do printf '%s\t%s\n' "$(stat -c %Y "$f" 2>/dev/null || echo 0)" "$f"; done \
+    | sort -n -k1,1 \
+    | while IFS=$'\t' read -r mtime f; do
+        title=$(grep '"type":"ai-title"' "$f" 2>/dev/null | tail -1 \
+          | python3 -c 'import sys,json
+try: print(json.loads(sys.stdin.read()).get("aiTitle",""))
+except Exception: pass' 2>/dev/null)
+        [[ -n "$title" && "$title" != "$prev" ]] || continue
+        prev="$title"
+        when=$(date -d "@${mtime}" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "epoch ${mtime}")
+        printf '%s\t%s\n' "$when" "$title"
+      done
+}
+
+# Chronological title history (oldest first) for every Grok session bound to
+# this clone. Same layout/dedup rule as _ask_claude_session_title_history.
+_ask_grok_session_title_history() {
+  local clone="$1" encoded base entry prev=""
+  clone=$(readlink -f "$clone")
+  encoded=$(_ask_path_urlencode "$clone") || return 1
+  base="${HOME}/.grok/sessions/${encoded}"
+  [[ -d "$base" ]] || return 1
+  for entry in "$base"/*/summary.json; do
+    [[ -f "$entry" ]] || continue
+    printf '%s\t%s\n' "$(stat -c %Y "$entry" 2>/dev/null || echo 0)" "$entry"
+  done | sort -n -k1,1 \
+    | while IFS=$'\t' read -r mtime entry; do
+        title=$(python3 -c 'import sys,json
+try: print(json.load(open(sys.argv[1])).get("session_summary",""))
+except Exception: pass' "$entry" 2>/dev/null)
+        [[ -n "$title" && "$title" != "$prev" ]] || continue
+        prev="$title"
+        when=$(date -d "@${mtime}" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "epoch ${mtime}")
+        printf '%s\t%s\n' "$when" "$title"
+      done
+}
+
+# Title history for a clone (grok/claude), oldest first. Ignores the human
+# override (ASK_SESSION_TITLE) -- that only pins the single displayed title,
+# the history always reflects what the agents actually titled their sessions.
+_ask_session_title_history() {
+  local clone="$1" agent="$2"
+  case "$agent" in
+    grok)   _ask_grok_session_title_history "$clone" ;;
+    claude) _ask_claude_session_title_history "$clone" ;;
+    *) return 1 ;;
+  esac
+}
+
 # Agent session title for a clone (grok/claude). Echoes empty when unknown.
 # A human-set title (ask adopt --title, stored as ASK_SESSION_TITLE in the clone
 # env) wins over the agent-derived title.
@@ -863,6 +921,7 @@ ask_info() {
   local index canonical origin repo_name clone agent pwd_here
   local can_ahead can_behind orig_ahead orig_behind head subject head_when
   local init_ts init_when dirty=0 can_phrase orig_phrase p1 p2 work_p2
+  local titles title_when title_text title_override
 
   if _ask_help_requested "${1:-}"; then
     ask_help_info
@@ -936,6 +995,19 @@ ask_info() {
   printf '%s\n' "$p1"
   if [[ -n "$work_p2" ]]; then
     printf '\n%s\n' "$work_p2"
+  fi
+
+  titles=$(_ask_session_title_history "$clone" "$agent" 2>/dev/null || true)
+  if [[ -n "$titles" ]]; then
+    printf '\nSession titles (oldest first):\n'
+    while IFS=$'\t' read -r title_when title_text; do
+      [[ -n "$title_text" ]] || continue
+      printf '  %s  %s\n' "$title_when" "$title_text"
+    done <<< "$titles"
+  fi
+  title_override=$(sed -n 's/^ASK_SESSION_TITLE=//p' "${clone}/.agentstack.env" 2>/dev/null | tail -1)
+  if [[ -n "$title_override" ]]; then
+    printf '  (ask list shows a pinned title instead: "%s")\n' "$title_override"
   fi
   return 0
 }
@@ -1067,7 +1139,7 @@ ask_list() {
 
   echo ""
   _ask_info "1* = primary (newest) clone; index (1,2,3,...) is the ask drop / ask info arg"
-  _ask_info "title = agent session title (grok summary / claude ai-title)"
+  _ask_info "title = latest agent session title (grok summary / claude ai-title); full history: ask info <n>"
   _ask_info "behind = commits on canonical main not in this clone"
   _ask_info "see also: ask status (vs origin/main)"
   return 0
