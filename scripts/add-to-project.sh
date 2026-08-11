@@ -66,6 +66,7 @@ write_wrapper "${HOST_ROOT}/scripts/init_grok_session.sh" "${SUBMODULE_DIR}/scri
 write_wrapper "${HOST_ROOT}/scripts/init_claude_session.sh" "${SUBMODULE_DIR}/scripts/init_claude_session.sh"
 write_wrapper "${HOST_ROOT}/scripts/install-githooks.sh" "${SUBMODULE_DIR}/scripts/install-githooks.sh"
 write_wrapper "${HOST_ROOT}/scripts/shellcheck-staged.sh" "${SUBMODULE_DIR}/scripts/shellcheck-staged.sh"
+write_wrapper "${HOST_ROOT}/scripts/install-session-start-hook.sh" "${SUBMODULE_DIR}/scripts/install-session-start-hook.sh"
 ok "Created scripts/*.sh wrappers"
 
 # -- .githooks ----------------------------------------------------------------
@@ -103,6 +104,18 @@ else
   ok "Created CLAUDE.md"
 fi
 
+# -- SessionStart bootstrap hook ----------------------------------------------
+# Wire the Claude Code SessionStart hook now, at first integration, so new
+# consumers get deterministic session-clone provisioning from commit one
+# instead of relying on the manual, easy-to-forget step in docs/workflow.md.
+
+if command -v jq >/dev/null 2>&1; then
+  "${AGENTSTACK_ROOT}/scripts/install-session-start-hook.sh" "$HOST_ROOT"
+else
+  warn "jq not found -- skipping SessionStart hook install."
+  warn "  Install jq, then run: scripts/install-session-start-hook.sh"
+fi
+
 # -- Git receive config -------------------------------------------------------
 
 if git -C "$HOST_ROOT" config --get receive.denyCurrentBranch >/dev/null 2>&1; then
@@ -115,4 +128,4 @@ fi
 echo ""
 ok "agentstack wired into ${HOST_ROOT}"
 info "Next: edit .agentstack.env, CLAUDE.md, and docs/"
-info "Then: git add .agentstack .agentstack.env scripts .githooks docs CLAUDE.md"
+info "Then: git add .agentstack .agentstack.env scripts .githooks docs CLAUDE.md .claude"

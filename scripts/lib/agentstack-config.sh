@@ -291,6 +291,35 @@ agentstack_range_has_consumer_action() {
     | grep -q '^[[:space:]]*CONSUMER-ACTION:'
 }
 
+# True if repo $1 is eligible for the Claude Code SessionStart bootstrap hook
+# (has claude-session-bootstrap.sh under either the .agentstack submodule
+# (consumer) or its own scripts/ (template self-install) -- same two layouts
+# install-session-start-hook.sh accepts) but .claude/settings.json does not
+# actually wire it. Catches consumers integrated before add-to-project.sh
+# started calling the installer, and a settings.json that has the key but not
+# a matching command (e.g. a stale/hand-edited hook). Returns 1 (nothing to
+# flag) when the repo is not hook-eligible, the hook is already wired, or jq
+# is unavailable to check reliably (avoid a false positive we cannot verify).
+agentstack_missing_session_start_hook() {
+  local root="${1:-${CANONICAL_LOCAL_REPO:-}}"
+  local settings
+
+  [[ -n "$root" ]] || return 1
+
+  if [[ ! -x "${root}/.agentstack/scripts/claude-session-bootstrap.sh" \
+        && ! -x "${root}/scripts/claude-session-bootstrap.sh" ]]; then
+    return 1
+  fi
+
+  settings="${root}/.claude/settings.json"
+  [[ -f "$settings" ]] || return 0
+
+  command -v jq >/dev/null 2>&1 || return 1
+
+  ! jq -e '[.hooks.SessionStart[]?.hooks[]?.command // empty] | any(test("claude-session-bootstrap\\.sh"))' \
+      "$settings" >/dev/null 2>&1
+}
+
 # Drop the .agentstack-bump watch file at repo root $1 so the pre-commit
 # reminder keeps resurfacing on every commit until the agent reconciles and
 # removes it (it never blocks the commit). This is the init-side backstop for a

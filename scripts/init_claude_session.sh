@@ -216,6 +216,21 @@ elif ACTION_RANGE=$(agentstack_pending_consumer_actions "$REPO_ROOT"); then
   warn "  (see docs/workflow.md: 'CONSUMER-ACTION watermark')."
 fi
 
+# Backstop for repos integrated before add-to-project.sh wired the SessionStart
+# hook automatically (or whose .claude/settings.json otherwise lost it): flag it
+# every session align rather than leaving it silently unprovisioned forever.
+if agentstack_missing_session_start_hook "$REPO_ROOT"; then
+  if [[ -x "${REPO_ROOT}/.agentstack/scripts/install-session-start-hook.sh" ]]; then
+    HOOK_INSTALLER=".agentstack/scripts/install-session-start-hook.sh"
+  else
+    HOOK_INSTALLER="scripts/install-session-start-hook.sh"
+  fi
+  warn "Claude Code SessionStart bootstrap hook is not wired into .claude/settings.json."
+  warn "  Run: ${HOOK_INSTALLER}"
+  warn "  then commit the updated .claude/settings.json so it flows to canonical via ask."
+  warn "  (see docs/workflow.md: 'Automate step 1: the SessionStart bootstrap hook')."
+fi
+
 # Install the pre-commit reminder (warns but never blocks while
 # .agentstack-bump is pending; chains to shellcheck). Shared with
 # install-githooks.sh so the two converge -- running either installs the same hook.

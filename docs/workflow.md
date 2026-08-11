@@ -464,6 +464,22 @@ The hook drives init non-interactively (`init_*_session.sh --non-interactive`),
 which **refuses to run on canonical and refuses to discard a dirty clone** rather
 than prompting -- a hook has no tty, and must never destroy work unattended.
 
+**New consumers get this wired automatically**: `scripts/add-to-project.sh` calls
+`install-session-start-hook.sh` as part of wiring agentstack into a host project,
+so the hook is present from the first integration commit.
+
+**Existing consumers (integrated before this):** relying on a human to remember
+the manual install step is the same probabilistic problem the hook itself was
+built to avoid, so `init_claude_session.sh` carries its own backstop
+(`agentstack_missing_session_start_hook` in `lib/agentstack-config.sh`). Every
+session align checks whether `.claude/settings.json` actually wires the hook and,
+if not, prints a warning naming the exact install command to run -- the same
+"surface it every time until fixed, never block" treatment already used for a
+pending `.agentstack-bump` and unapplied `CONSUMER-ACTION`s. The check is a
+live state check, not a one-time delta check, so it does not depend on any
+particular bump landing or on a `CONSUMER-ACTION:` line -- it simply keeps
+warning at every align until an agent runs the installer and commits the result.
+
 **Grok/Cursor after align:** paste the suggested first message from `init_grok_session.sh` (task + 1-3 guidance files).
 
 **Claude Code after align:** VS Code stays at `<canonical>` for the human's reference; Claude edits the session clone only (absolute paths).
