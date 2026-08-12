@@ -60,6 +60,16 @@ Required variables (created from template by `add-to-project.sh`):
 | `ORIGIN_URL` | `git@github.com:farscapian/wrtstack.git` | For clone instructions in init output |
 | `ACTIVE_GUARD_PGREP` | `wrtstack (build\|flash)` | Optional regex for ask safety checks in agent tips |
 
+**`origin` SHALL be SSH, and only SSH -- never HTTPS.** `ask up` and `ask
+publish` push a consumer's canonical repo to its own `origin` non-interactively;
+an HTTPS remote hangs on a `Username for 'https://...'` prompt (and GitHub no
+longer accepts a plain password there anyway -- only a PAT), which blocks `ask
+up` outright and, in `ask publish`'s per-consumer loop, stalls every consumer
+queued behind it. `add-to-project.sh` refuses to wire up a host repo whose
+`origin` isn't `git@...`/`ssh://...`, and `ask up` / `ask publish` refuse to
+push over one -- fix with `git remote set-url origin
+git@<host>:<owner>/<repo>.git`.
+
 ## CLAUDE.md pattern
 
 Host `CLAUDE.md` should:

@@ -28,6 +28,19 @@ DISPLAY_NAME="${DISPLAY_NAME:-$PROJECT_NAME}"
 ORIGIN_URL="$(git -C "$HOST_ROOT" remote get-url origin 2>/dev/null || true)"
 CANONICAL_LOCAL_REPO="${HOST_ROOT}"
 
+# ask only ever pushes over SSH (see docs/submodule-integration.md); an HTTPS
+# origin hangs ask up / ask publish on an interactive credential prompt (and
+# GitHub no longer accepts a plain password there anyway -- only a PAT).
+# Catch it here, before it gets baked into .agentstack.env and CLAUDE.md.
+case "$ORIGIN_URL" in
+  ""|git@*|ssh://*) : ;;
+  *)
+    echo "[ERR]  origin is not an SSH remote (${ORIGIN_URL})" >&2
+    echo "[ERR]  fix: git -C ${HOST_ROOT} remote set-url origin git@<host>:<owner>/<repo>.git" >&2
+    exit 1
+    ;;
+esac
+
 write_wrapper() {
   local dest="$1"
   local target="$2"

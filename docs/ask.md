@@ -64,7 +64,7 @@ canonical is not behind `origin/main` (prompts to ff-only merge if it is), then 
 session clone **farthest ahead of canonical** for handoff. Prints **pwd**, canonical, every
 session clone (ahead/behind canonical), and which clone is selected.
 
-**`ask up`** -- publish canonical to `origin/main` (`git push origin main`). Does **not** local-sync by itself. Agents never run `ask up` themselves.
+**`ask up`** -- publish canonical to `origin/main` (`git push origin main`). Does **not** local-sync by itself. Agents never run `ask up` themselves. Refuses if `origin` is not SSH (`git@...`/`ssh://...`) -- see [submodule-integration.md](submodule-integration.md#agentstackenv).
 
 **`ask up --sync`** -- full human handoff in one step: `ask sync`, then publish to `origin/main`. This is what plain `ask up` used to do before `--sync` was split out.
 

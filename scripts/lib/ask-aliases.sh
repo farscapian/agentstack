@@ -1861,6 +1861,22 @@ ask()
   return 1
 }
 
+# Refuse to push over a non-SSH origin. HTTPS hangs on an interactive
+# username/password prompt (and GitHub no longer accepts a plain password
+# there anyway -- only a PAT), which blocks ask up / ask publish outright and,
+# in ask publish's per-consumer loop, would stall every consumer behind it.
+# SSH is the only remote scheme ask ever pushes over.
+_ask_require_ssh_remote() {
+  local repo="$1" url
+  url=$(git -C "$repo" remote get-url origin 2>/dev/null) || return 0
+  case "$url" in
+    git@*|ssh://*) return 0 ;;
+  esac
+  _ask_err "origin is not an SSH remote (${url}) -- ask only pushes over SSH"
+  _ask_err "fix: git -C ${repo} remote set-url origin git@<host>:<owner>/<repo>.git"
+  return 1
+}
+
 ask_up()
 {
   local -a _ask_argv
@@ -1894,6 +1910,8 @@ ask_up()
   if [[ "$_ASK_PARSE_SYNC" == 1 ]]; then
     _ask_push "$sync_target" "$_ASK_PARSE_FORCE" "$_ASK_PARSE_STASHES" || return 1
   fi
+
+  _ask_require_ssh_remote "$sync_target" || return 1
 
   _ask_info "ask up: ${sync_target} -> origin main"
   git -C "$sync_target" push origin main
@@ -3100,6 +3118,8 @@ ask_publish()
           _ask_info "  committing bump to ${sub_sha} (action-free delta)"
           if ! git -C "$host" commit -m "Bump .agentstack to ${sub_sha}" -- .agentstack; then
             _ask_err "  commit of bump failed"
+            failed=$((failed + 1))
+          elif ! _ask_require_ssh_remote "$host"; then
             failed=$((failed + 1))
           elif ! git -C "$host" push origin main; then
             _ask_warn "  committed bump but origin push failed"
