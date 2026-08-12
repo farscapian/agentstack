@@ -38,11 +38,17 @@ $EDITOR .agentstack.env
 $EDITOR CLAUDE.md
 $EDITOR docs/README.md
 
-git add .agentstack .agentstack.env CLAUDE.md docs scripts .githooks
+git add .agentstack CLAUDE.md docs scripts .githooks
 git commit -m "Add agentstack submodule and AI guidance"
 ```
 
 ## `.agentstack.env`
+
+**Gitignored -- never commit it.** It holds per-machine identity, most
+notably `CANONICAL_LOCAL_REPO` (the absolute local checkout path), which is
+only ever correct on the machine that wrote it. `add-to-project.sh` creates
+it in the working tree for you; each contributor / agent worktree gets (or
+regenerates) its own.
 
 Required variables (created from template by `add-to-project.sh`):
 

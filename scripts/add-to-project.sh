@@ -128,4 +128,5 @@ fi
 echo ""
 ok "agentstack wired into ${HOST_ROOT}"
 info "Next: edit .agentstack.env, CLAUDE.md, and docs/"
-info "Then: git add .agentstack .agentstack.env scripts .githooks docs CLAUDE.md .claude"
+info ".agentstack.env is gitignored (per-machine CANONICAL_LOCAL_REPO) -- do not add it"
+info "Then: git add .agentstack scripts .githooks docs CLAUDE.md .claude"
