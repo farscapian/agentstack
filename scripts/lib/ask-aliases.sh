@@ -329,11 +329,12 @@ _ask_session_init_time() {
   stat -c %Y "$gitdir" 2>/dev/null || echo 0
 }
 
-# Parse ask / ask up args: optional -f/--force, --stashes, -h/--help. Pwd-oriented (no repo name).
-# Sets _ASK_PARSE_FORCE (0|1), _ASK_PARSE_STASHES (0|1).
+# Parse ask / ask up args: optional -f/--force, --stashes, --sync, -h/--help. Pwd-oriented (no repo name).
+# Sets _ASK_PARSE_FORCE (0|1), _ASK_PARSE_STASHES (0|1), _ASK_PARSE_SYNC (0|1).
 _ask_parse_args() {
   _ASK_PARSE_FORCE=0
   _ASK_PARSE_STASHES=0
+  _ASK_PARSE_SYNC=0
   _ASK_PARSE_HELP=0
 
   while [[ $# -gt 0 ]]; do
@@ -343,6 +344,9 @@ _ask_parse_args() {
         ;;
       --stashes)
         _ASK_PARSE_STASHES=1
+        ;;
+      --sync)
+        _ASK_PARSE_SYNC=1
         ;;
       -h|--help|help)
         _ASK_PARSE_HELP=1
@@ -1270,6 +1274,10 @@ ask_sync() {
 
   _ask_parse_args "${_ask_argv[@]}" || return 1
   [[ "$_ASK_PARSE_HELP" == 1 ]] && { ask_help_sync; return 0; }
+  if [[ "$_ASK_PARSE_SYNC" == 1 ]]; then
+    _ask_err "ask sync: --sync is only valid on ask up (try: ask up --sync)"
+    return 1
+  fi
 
   sync_target=$(_ask_resolve_sync_target "") || return 1
   _ask_push "$sync_target" "$_ASK_PARSE_FORCE" "$_ASK_PARSE_STASHES"
@@ -1875,9 +1883,18 @@ ask_up()
     return 0
   fi
 
+  if [[ "$_ASK_PARSE_SYNC" != 1 ]] && [[ "$_ASK_PARSE_FORCE" == 1 || "$_ASK_PARSE_STASHES" == 1 ]]; then
+    _ask_err "ask up: -f/--force and --stashes configure the ask sync handoff and require --sync (try: ask up --sync -f)"
+    return 1
+  fi
+
   local sync_target
   sync_target=$(_ask_resolve_sync_target "") || return 1
-  _ask_push "$sync_target" "$_ASK_PARSE_FORCE" "$_ASK_PARSE_STASHES" || return 1
+
+  if [[ "$_ASK_PARSE_SYNC" == 1 ]]; then
+    _ask_push "$sync_target" "$_ASK_PARSE_FORCE" "$_ASK_PARSE_STASHES" || return 1
+  fi
+
   _ask_info "ask up: ${sync_target} -> origin main"
   git -C "$sync_target" push origin main
 }
@@ -3025,7 +3042,7 @@ ask_publish()
   ask_discover --adopt \
     || _ask_warn "publish: ask discover --adopt reported an error; continuing"
 
-  ask_up || return 1
+  ask_up --sync || return 1
 
   # Authoritative bump target = agentstack canonical HEAD (just pushed by
   # ask up). The in-flight branch must advertise this, not the consumer's stale

@@ -6,8 +6,8 @@ local-sync/main so it picks up every canonical commit.
 
 Dirty clones are auto-committed first (see workflow.md HARD RULES). Clones
 already at canonical (0 behind) are skipped. Clones only ahead of canonical
-(agent work not yet handed off) are left unchanged. ask sync / ask up run this
-automatically for every clone behind canonical before handoff.
+(agent work not yet handed off) are left unchanged. ask sync / ask up --sync
+run this automatically for every clone behind canonical before handoff.
 
 Usage:
   ask sync all

@@ -37,11 +37,12 @@ ask drop <src>      # from consumer clone: copy generic work upstream
 ask status          # ahead/behind origin/main for canonical and session clones
 ask info <n>        # plain-language summary for session #n (from ask status)
 ask list            # session clones for canonical pwd (by origin URL)
-ask up              # ask sync, then git push origin main
-ask up -f           # as ask sync -f, then push
-ask up --stashes    # as ask sync --stashes, then push
+ask up              # git push origin main from canonical (no handoff)
+ask up --sync       # ask sync, then git push origin main
+ask up --sync -f    # as ask sync -f, then push
+ask up --sync --stashes  # as ask sync --stashes, then push
 ask up trim         # consolidate and prune stale session clones
-ask publish         # ask up agentstack, then bump .agentstack in consumers
+ask publish         # ask up --sync agentstack, then bump .agentstack in consumers
 ask help            # main menu (direct subcommands only)
 ask help sync       # detailed sync help (external file: docs/help/ask-sync.txt)
 ask sync help       # same as ask help sync
@@ -63,11 +64,13 @@ canonical is not behind `origin/main` (prompts to ff-only merge if it is), then 
 session clone **farthest ahead of canonical** for handoff. Prints **pwd**, canonical, every
 session clone (ahead/behind canonical), and which clone is selected.
 
-**`ask up`** -- full human handoff: `ask sync`, then publish to `origin/main`. Agents never run `ask up` themselves.
+**`ask up`** -- publish canonical to `origin/main` (`git push origin main`). Does **not** local-sync by itself. Agents never run `ask up` themselves.
 
-**`-f` / `--force`** (on `ask sync` / `ask up`) -- among session clones for the repo, ignore any initialized **before** the last successful `ask` (tracked in the canonical repo as `.git/agentstack-ask-last`). Among the remaining clones, pick the one **farthest ahead of canonical** (tie: newest commit on `main`). Use when you started a fresh session after the previous ask and an older session clone still exists on disk.
+**`ask up --sync`** -- full human handoff in one step: `ask sync`, then publish to `origin/main`. This is what plain `ask up` used to do before `--sync` was split out.
 
-**`--stashes`** -- opt in to canonical stash prompts during handoff. Works with `ask sync` and `ask up` (e.g. `ask sync --stashes`, `ask up --stashes`, `ask sync -f --stashes`).
+**`-f` / `--force`** (on `ask sync` / `ask up --sync`) -- among session clones for the repo, ignore any initialized **before** the last successful `ask` (tracked in the canonical repo as `.git/agentstack-ask-last`). Among the remaining clones, pick the one **farthest ahead of canonical** (tie: newest commit on `main`). Use when you started a fresh session after the previous ask and an older session clone still exists on disk. Requires `--sync` on `ask up` (these flags configure the handoff step).
+
+**`--stashes`** -- opt in to canonical stash prompts during handoff. Works with `ask sync` and `ask up --sync` (e.g. `ask sync --stashes`, `ask up --sync --stashes`, `ask sync -f --stashes`). Requires `--sync` on `ask up`.
 
 **`ask publish`** -- template publish plus submodule refresh and bump. Run only from the agentstack canonical local repo (not a session clone, not another repo). It **first runs `ask discover --adopt`** (best-effort) so any agent-created worktree for this repo is adopted and its work rides along in the handoff. Then it local-syncs and pushes agentstack, then for every host canonical local repo whose `.gitmodules` references `farscapian/agentstack`:
 
@@ -103,7 +106,7 @@ To add a guard for a new project, extend `_ask_guard_active_sessions` in `script
 
 1. Agent commits in session clone
 2. Human reviews (optional): `ask sync` local-syncs with the canonical local repo
-3. Human publishes: `git push origin main` from the canonical local repo, or combine: `ask up`
+3. Human publishes: `git push origin main` from the canonical local repo (`ask up`), or combine steps 2-3: `ask up --sync`
 
 Agents never run `ask sync` or `ask up` unless the human explicitly asks.
 

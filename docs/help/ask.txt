@@ -11,8 +11,8 @@ Commands:
   status              ahead/behind for canonical + session clones
   info <n>            plain-language summary for session #n (from ask status)
   drop                archive session clone(s) or copy work upstream (consumer)
-  up                  ask sync, then git push origin main
-  publish             ask up agentstack, then bump .agentstack in consumers
+  up                  git push origin main (add --sync to run ask sync first)
+  publish             ask up --sync agentstack, then bump .agentstack in consumers
 
 Use 'ask <command> help' for detailed help on any command.
 Use 'ask help <command>' as an equivalent form (nested topics use extra words,
