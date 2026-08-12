@@ -2955,6 +2955,8 @@ ask_up_trim() {
 _ask_publish_assert_here() {
   local here sync_root
 
+  _ask_guard_human_only "ask publish" || return 1
+
   here=$(git rev-parse --show-toplevel 2>/dev/null) || {
     echo "ask publish: not in a git repo" >&2
     return 1
