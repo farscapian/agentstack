@@ -1,8 +1,9 @@
 ask up -- git push origin main from the canonical local repo
 
-Pwd-oriented: cd to the canonical repo or a session clone, then run ask up.
-Publishes canonical to origin/main. Does NOT local-sync by itself -- pass
---sync to also run the ask sync handoff first (session clone -> canonical).
+Canonical-only: refuses to run from an agent session clone (cd to the
+canonical repo first; 'ask up trim' is the exception -- see below). Publishes
+canonical to origin/main. Does NOT local-sync by itself -- pass --sync to also
+run the ask sync handoff first (session clone -> canonical).
 
 Usage:
   ask up

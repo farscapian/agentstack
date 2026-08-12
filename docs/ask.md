@@ -8,7 +8,7 @@ Human-side helper for the AI git workflow step **local-sync** (session clone -> 
 
 Canonical backronym: **A**gent**S**tac**K**. Short, memorable, and broader-appeal than its predecessor "ass" (**A**gent**S**tart**S**tack).
 
-Performs local-sync from the matching session clone (Claude or Grok) into the canonical local repo (`CANONICAL_LOCAL_REPO` in host `.agentstack.env`; defaults to the repo root). **Pwd-oriented:** `cd` to the canonical repo or a session clone, then run `ask sync` or `ask up` -- no repo-name argument.
+Performs local-sync from the matching session clone (Claude or Grok) into the canonical local repo (`CANONICAL_LOCAL_REPO` in host `.agentstack.env`; defaults to the repo root). **Pwd-oriented:** `cd` to the canonical repo, then run `ask sync` or `ask up` -- no repo-name argument. `ask sync`, `ask up`, `ask publish`, and `ask adopt` are **canonical-only**: they refuse to run from an agent session clone (see [Guards](#guards)).
 
 **Canonical entry:** [`scripts/ask.sh`](../scripts/ask.sh) (tracked), with implementation in [`scripts/lib/ask-aliases.sh`](../scripts/lib/ask-aliases.sh). After `install-shell-aliases.sh`, your shell defines only a thin `ask()` wrapper that runs `bash scripts/ask.sh`.
 
@@ -92,6 +92,12 @@ Session clones are matched by `origin` URL so repos cannot cross-contaminate. Ha
 
 ## Guards
 
+`ask sync`, `ask up`, `ask publish`, and `ask adopt` refuse to run with pwd inside an agent
+session clone (`~/.claude/worktrees/*`, `~/.grok/worktrees/*`) -- these are human-only
+commands, run from the canonical local repo. `ask up trim` is exempt (see
+[ask up trim](#ask-up-trim-consolidate-and-prune)); read-only commands (`status`, `info`,
+`list`, `discover`, `drop`) also work from a session clone.
+
 `ask sync` refuses to run while long-running tools are active on the canonical local repo (local-sync updates its working tree via `receive.denyCurrentBranch = updateInstead`):
 
 | Repo | Blocks while |
@@ -108,7 +114,9 @@ To add a guard for a new project, extend `_ask_guard_active_sessions` in `script
 2. Human reviews (optional): `ask sync` local-syncs with the canonical local repo
 3. Human publishes: `git push origin main` from the canonical local repo (`ask up`), or combine steps 2-3: `ask up --sync`
 
-Agents never run `ask sync` or `ask up` unless the human explicitly asks.
+Agents never run `ask sync` or `ask up` unless the human explicitly asks -- and cannot run
+them (nor `ask publish` / `ask adopt`) from inside their own session clone regardless; see
+[Guards](#guards).
 
 See [workflow.md](workflow.md) for session align, agent clone paths, and full git policy.
 

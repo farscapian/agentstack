@@ -131,6 +131,21 @@ _agentstack_under_session_clone_parent() {
   return 1
 }
 
+# Refuse when pwd is inside an agent session clone. ask sync / ask up /
+# ask publish / ask adopt land or push work and are human-only, run from the
+# canonical local repo (docs/ask.md, docs/workflow.md HARD RULES) -- agents
+# must never run them, even by accident from their own worktree.
+_ask_guard_human_only() {
+  local label="$1" here
+  here=$(git rev-parse --show-toplevel 2>/dev/null) || return 0
+  here=$(readlink -f "$here")
+  _agentstack_under_session_clone_parent "$here" || return 0
+  _ask_err "${label}: refuses to run from an agent session clone"
+  _ask_err "${label}:   pwd: ${here}"
+  _ask_err "${label}:   this is a human-only command -- run it from the canonical local repo"
+  return 1
+}
+
 # True if colon-separated $1 is a valid AGENTSTACK_PROJECT_ROOTS value.
 _agentstack_project_roots_valid() {
   local roots="$1" r
@@ -1261,6 +1276,8 @@ ask_sync() {
     return 0
   fi
 
+  _ask_guard_human_only "ask sync" || return 1
+
   _as_cli_parse_global_flags _ask_argv "$@" || return 1
 
   if [[ "${_ask_argv[0]:-}" == "all" ]]; then
@@ -1892,6 +1909,8 @@ ask_up()
     return $?
   fi
 
+  _ask_guard_human_only "ask up" || return 1
+
   _ask_parse_args "$@" || return 1
 
   if [[ "$_ASK_PARSE_HELP" == 1 ]]; then
@@ -2275,6 +2294,7 @@ ask_adopt() {
     ask_help_adopt
     return 0
   fi
+  _ask_guard_human_only "ask adopt" || return 1
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --grok) agent=grok; shift ;;

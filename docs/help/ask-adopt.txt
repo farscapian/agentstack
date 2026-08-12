@@ -12,6 +12,9 @@ their default roots (~/.grok/worktrees, ~/.claude/worktrees). Point ask adopt at
 one of those worktrees to make it ask-aware: it writes .agentstack.env
 (derived from the canonical repo) and aligns the worktree via init_*_session.sh.
 
+Canonical-only: refuses to run from an agent session clone (cd to the
+canonical repo first, then pass the worktree's path).
+
 The canonical repo is either given with --canonical or resolved from the
 worktree's origin URL via AGENTSTACK_PROJECT_ROOTS. 'ask discover --adopt'
 always passes --canonical (the repo it is discovering for), so adoption uses the
@@ -30,10 +33,13 @@ Options:
                       the agent-derived title)
 
 Arguments:
-  PATH                The agent worktree to adopt (default: pwd). Resolves to its
-                      git toplevel. The agent kind is inferred from the worktree's
-                      parent (~/.claude/worktrees -> claude, ~/.grok/worktrees ->
-                      grok); pass --grok/--claude when it cannot be inferred.
+  PATH                The agent worktree to adopt (default: pwd -- but pwd must
+                      be the canonical repo, since adopt refuses to run from a
+                      session clone; in practice always pass PATH explicitly).
+                      Resolves to its git toplevel. The agent kind is inferred
+                      from the worktree's parent (~/.claude/worktrees -> claude,
+                      ~/.grok/worktrees -> grok); pass --grok/--claude when it
+                      cannot be inferred.
 
 Note: 'ask sync' handoff for LINKED worktrees is not yet supported (they share
 canonical's repo); adopt still works, but land their commits into canonical main

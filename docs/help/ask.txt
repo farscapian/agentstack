@@ -1,6 +1,8 @@
 ask -- aGENTsTACk handoff CLI
 
-Pwd-oriented: cd to the canonical repo or a session clone, then run a subcommand.
+Pwd-oriented: cd to the canonical repo, then run a subcommand. sync/up/publish/
+adopt are canonical-only (refuse from an agent session clone); other commands
+also work from a session clone.
 
 Commands:
 
