@@ -55,3 +55,13 @@ Common patterns across projects:
 | `*.env.example`, scripts, templates | `*.env` (except examples), `cloud-init/*` output |
 | `docs/` (project agent docs), `.agentstack` submodule pointer | Large binaries (`*.img`, `*.img.xz`) |
 | Public config, package lists | Backup archives with secrets (`backups/**/*.tar.gz`) |
+
+## Config files
+
+**`.env` files hold values only.** Any script across agentstack-consuming projects that
+appends or writes a setting into a live `.env` (first-run prompts, `<project> tests run`
+style auto-config, etc.) must write bare `KEY=value` lines with no `#` comment text.
+Explanatory comments belong only in the tracked `.env.example` template that ships the
+setting. This keeps the live `.env` minimal, avoids duplicated/stale commentary drifting
+from the template, and avoids comment blocks re-accumulating when a user removes a
+`KEY=value` line by hand but leaves stray comments above it.
