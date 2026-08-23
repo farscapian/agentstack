@@ -3030,6 +3030,13 @@ _ask_publish_busy_sessions() {
 
     [[ -n "$reason" ]] && printf '%s\t%s\n' "$clone" "$reason"
   done < <(_ask_session_clones_for_consumer "$name")
+
+  # This function communicates via stdout only; under `set -e`, a plain
+  # `busy=$(_ask_publish_busy_sessions ...)` assignment (unlike `local x=$(...)`,
+  # which bash masks) propagates a nonzero exit here straight into the caller
+  # killing the whole ask.sh process. The last loop iteration's `[[ ... ]] &&`
+  # exits 1 whenever that clone isn't busy, so make success explicit.
+  return 0
 }
 
 # Drop a gitignored watch file in a session clone telling its agent to pull the
