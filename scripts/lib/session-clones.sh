@@ -26,6 +26,25 @@ if [[ -z "${AGENT_SESSION_CLONE_PARENT:-}" ]]; then
 fi
 export AGENT_SESSION_CLONE_PARENT
 
+# True if $1 resolves to a path under one of AGENT_SESSION_CLONE_PARENT's dirs.
+# Shared by any hook entrypoint that must tell a session clone apart from
+# canonical (both are ordinary full clones structurally -- only the path
+# distinguishes them): claude-session-bootstrap.sh (SessionStart) and
+# claude-stop-autocommit.sh (Stop).
+agent_session_under_clone_parent() {
+  local path parents base
+  path="$(readlink -f "$1" 2>/dev/null)" || return 1
+  [[ -n "$path" ]] || return 1
+  parents="${AGENT_SESSION_CLONE_PARENT}"
+  local IFS=:
+  for base in $parents; do
+    [[ -n "$base" ]] || continue
+    base="$(readlink -f "$base" 2>/dev/null || echo "$base")"
+    [[ "$path" == "$base" || "$path" == "$base"/* ]] && return 0
+  done
+  return 1
+}
+
 # Absolute git dir for a repo or worktree. For a linked git worktree (.git is a
 # gitfile) this is <canonical>/.git/worktrees/<name>, NOT <path>/.git -- so ask
 # markers (agentstack-session-init/-agent) must be read/written here, not under

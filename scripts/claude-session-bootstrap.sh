@@ -59,27 +59,12 @@ emit_context() {
 # error path so a hook hiccup never blocks or noisily fails the session.
 emit_nothing() { exit 0; }
 
-# True if $1 resolves to a path under one of AGENT_SESSION_CLONE_PARENT's dirs.
-_under_clone_parent() {
-  local path parents base
-  path="$(readlink -f "$1" 2>/dev/null)" || return 1
-  [[ -n "$path" ]] || return 1
-  parents="${AGENT_SESSION_CLONE_PARENT}"
-  local IFS=:
-  for base in $parents; do
-    [[ -n "$base" ]] || continue
-    base="$(readlink -f "$base" 2>/dev/null || echo "$base")"
-    [[ "$path" == "$base" || "$path" == "$base"/* ]] && return 0
-  done
-  return 1
-}
-
 toplevel="$(git rev-parse --show-toplevel 2>/dev/null)" || emit_nothing
 [[ -n "$toplevel" ]] || emit_nothing
 toplevel="$(readlink -f "$toplevel")"
 
 # Already in a session clone: confirm it, do not spawn another.
-if _under_clone_parent "$toplevel"; then
+if agent_session_under_clone_parent "$toplevel"; then
   emit_context "agentstack: you are already in your Claude Code session clone at ${toplevel}. Work here (absolute paths); never edit the canonical repo. Run 'ask sync' from canonical to hand off."
 fi
 

@@ -12,8 +12,11 @@ These rules are non-negotiable for humans and agents working with agentstack.
    canonical), never `git reset --hard` on canonical to match a session clone.
 
 2. **All session-clone work SHALL be committed automatically.** `init_*_session.sh` runs
-   `auto-commit-session-work.sh` after align so agent edits are never left only in the
-   working tree (where a mistaken hard-reset would destroy them).
+   `auto-commit-session-work.sh` once, after align, so agent edits are never left only in
+   the working tree at session start (where a mistaken hard-reset would destroy them). For
+   Claude Code, a **Stop hook** (`claude-stop-autocommit.sh`, see "Automate continuous
+   commits: the Stop hook" below) runs the same auto-commit after *every* agent turn, so
+   work made mid-session is covered too, not just what exists at the one-time align.
 
 3. **Session clones must not lag canonical.** `ask` auto-syncs any clone behind canonical
    before handoff (no prompt). Canonical must not lag `origin/main`; `ask` warns and prompts
@@ -479,6 +482,54 @@ pending `.agentstack-bump` and unapplied `CONSUMER-ACTION`s. The check is a
 live state check, not a one-time delta check, so it does not depend on any
 particular bump landing or on a `CONSUMER-ACTION:` line -- it simply keeps
 warning at every align until an agent runs the installer and commits the result.
+
+### Automate continuous commits: the Stop hook (Claude Code)
+
+Align-time auto-commit (HARD RULE 2 above) only runs once, as the last step of
+`init_claude_session.sh`. Anything an agent edits *after* that -- which is most
+of a session -- sits uncommitted in the working tree until the agent remembers
+to commit it by hand. Relying on an agent to remember is the same probabilistic
+problem the SessionStart hook above was built to avoid, so the same fix
+applies: wire the harness to do it. A Claude Code **Stop hook** runs
+[`scripts/claude-stop-autocommit.sh`](../scripts/claude-stop-autocommit.sh)
+after every agent turn.
+
+The hook is safe and idempotent:
+
+- **Inside a session clone** -> commits any dirty work via
+  `auto-commit-session-work.sh`, same commit-message convention as align-time
+  auto-commit (`ask: auto-commit session work <timestamp>`).
+- **In the canonical repo, or any repo outside a session clone** -> does
+  nothing (`agent_session_under_clone_parent` in `lib/session-clones.sh` tells
+  a session clone apart from canonical by path, the only thing that
+  distinguishes them -- both are ordinary full clones structurally).
+- **Any error** -> never blocks the session from stopping and never fails it;
+  a hook hiccup degrades to "nothing committed", same failure mode as
+  align-time auto-commit.
+
+Install it into a consumer's `.claude/settings.json` with
+[`scripts/install-stop-autocommit-hook.sh`](../scripts/install-stop-autocommit-hook.sh)
+(idempotent; merges, never clobbers existing settings; requires `jq`). Run it
+from the consumer **session clone** so the committed `.claude/settings.json`
+flows to canonical via `ask`. Review or disable the hook anytime from the
+`/hooks` menu.
+
+**New consumers get this wired automatically**: `scripts/add-to-project.sh`
+calls `install-stop-autocommit-hook.sh` alongside the SessionStart installer,
+so both hooks are present from the first integration commit.
+
+**Existing consumers (integrated before this):** `init_claude_session.sh`
+carries the same backstop pattern as the SessionStart hook
+(`agentstack_missing_stop_autocommit_hook` in `lib/agentstack-config.sh`).
+Every session align checks whether `.claude/settings.json` actually wires the
+Stop hook and, if not, prints a warning naming the exact install command --
+live state check, keeps resurfacing until an agent runs the installer and
+commits the result.
+
+**Grok/Cursor:** no equivalent yet -- Claude Code hooks are a Claude
+Code-specific harness feature. Grok/Cursor sessions still rely on
+`auto-commit-session-work.sh` running once at align via `init_grok_session.sh`;
+commit mid-session work by hand (or re-run align) until an equivalent exists.
 
 **Grok/Cursor after align:** paste the suggested first message from `init_grok_session.sh` (task + 1-3 guidance files).
 

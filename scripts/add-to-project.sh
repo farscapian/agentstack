@@ -80,6 +80,7 @@ write_wrapper "${HOST_ROOT}/scripts/init_claude_session.sh" "${SUBMODULE_DIR}/sc
 write_wrapper "${HOST_ROOT}/scripts/install-githooks.sh" "${SUBMODULE_DIR}/scripts/install-githooks.sh"
 write_wrapper "${HOST_ROOT}/scripts/shellcheck-staged.sh" "${SUBMODULE_DIR}/scripts/shellcheck-staged.sh"
 write_wrapper "${HOST_ROOT}/scripts/install-session-start-hook.sh" "${SUBMODULE_DIR}/scripts/install-session-start-hook.sh"
+write_wrapper "${HOST_ROOT}/scripts/install-stop-autocommit-hook.sh" "${SUBMODULE_DIR}/scripts/install-stop-autocommit-hook.sh"
 ok "Created scripts/*.sh wrappers"
 
 # -- .githooks ----------------------------------------------------------------
@@ -127,6 +128,18 @@ if command -v jq >/dev/null 2>&1; then
 else
   warn "jq not found -- skipping SessionStart hook install."
   warn "  Install jq, then run: scripts/install-session-start-hook.sh"
+fi
+
+# -- Stop auto-commit hook -----------------------------------------------------
+# Wire the Claude Code Stop hook now too, so session-clone work an agent makes
+# after the one-time align-time auto-commit is still committed automatically,
+# turn by turn, instead of sitting in the working tree until someone remembers.
+
+if command -v jq >/dev/null 2>&1; then
+  "${AGENTSTACK_ROOT}/scripts/install-stop-autocommit-hook.sh" "$HOST_ROOT"
+else
+  warn "jq not found -- skipping Stop auto-commit hook install."
+  warn "  Install jq, then run: scripts/install-stop-autocommit-hook.sh"
 fi
 
 # -- Git receive config -------------------------------------------------------

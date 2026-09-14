@@ -231,6 +231,21 @@ if agentstack_missing_session_start_hook "$REPO_ROOT"; then
   warn "  (see docs/workflow.md: 'Automate step 1: the SessionStart bootstrap hook')."
 fi
 
+# Same backstop, for the Stop auto-commit hook: flag it every session align
+# until wired, rather than leaving session-clone work uncommitted between the
+# one-time align-time auto-commit and whenever an agent next commits by hand.
+if agentstack_missing_stop_autocommit_hook "$REPO_ROOT"; then
+  if [[ -x "${REPO_ROOT}/.agentstack/scripts/install-stop-autocommit-hook.sh" ]]; then
+    HOOK_INSTALLER=".agentstack/scripts/install-stop-autocommit-hook.sh"
+  else
+    HOOK_INSTALLER="scripts/install-stop-autocommit-hook.sh"
+  fi
+  warn "Claude Code Stop auto-commit hook is not wired into .claude/settings.json."
+  warn "  Run: ${HOOK_INSTALLER}"
+  warn "  then commit the updated .claude/settings.json so it flows to canonical via ask."
+  warn "  (see docs/workflow.md: 'Automate continuous commits: the Stop hook')."
+fi
+
 # Install the pre-commit reminder (warns but never blocks while
 # .agentstack-bump is pending; chains to shellcheck). Shared with
 # install-githooks.sh so the two converge -- running either installs the same hook.

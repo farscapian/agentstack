@@ -320,6 +320,30 @@ agentstack_missing_session_start_hook() {
       "$settings" >/dev/null 2>&1
 }
 
+# Same check as agentstack_missing_session_start_hook, for the Claude Code Stop
+# auto-commit hook (claude-stop-autocommit.sh / install-stop-autocommit-hook.sh).
+# Without it, session-clone work made after the one-time align-time auto-commit
+# sits uncommitted until an agent remembers to commit it by hand.
+agentstack_missing_stop_autocommit_hook() {
+  local root="${1:-${CANONICAL_LOCAL_REPO:-}}"
+  local settings
+
+  [[ -n "$root" ]] || return 1
+
+  if [[ ! -x "${root}/.agentstack/scripts/claude-stop-autocommit.sh" \
+        && ! -x "${root}/scripts/claude-stop-autocommit.sh" ]]; then
+    return 1
+  fi
+
+  settings="${root}/.claude/settings.json"
+  [[ -f "$settings" ]] || return 0
+
+  command -v jq >/dev/null 2>&1 || return 1
+
+  ! jq -e '[.hooks.Stop[]?.hooks[]?.command // empty] | any(test("claude-stop-autocommit\\.sh"))' \
+      "$settings" >/dev/null 2>&1
+}
+
 # Drop the .agentstack-bump watch file at repo root $1 so the pre-commit
 # reminder keeps resurfacing on every commit until the agent reconciles and
 # removes it (it never blocks the commit). This is the init-side backstop for a
