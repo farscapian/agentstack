@@ -7,7 +7,9 @@
 #   - If already inside a session clone -> emit that path as context; do nothing.
 #   - Else (in the canonical repo) -> reuse the newest existing session clone
 #     (safe fast-forward only, never destructive), or create+adopt a fresh one,
-#     then emit its path as context so the agent works there.
+#     then emit its path as context so the agent works there, and add the
+#     clone's parent to canonical's .claude/settings.local.json
+#     permissions.additionalDirectories so the agent can read it unprompted.
 #
 # Contract with the harness: STDOUT carries ONLY the SessionStart additionalContext
 # JSON. All tool chatter goes to STDERR (visible with `claude --debug`, never
@@ -114,5 +116,35 @@ else
 fi
 
 [[ -n "$clone" && -d "$clone" ]] || emit_nothing
+
+# Grant the session read access to the clone without per-file permission
+# prompts: the Claude Code session is rooted at canonical, so the clone sits
+# outside its working directory. Record the clone's per-project parent (covers
+# this clone and every later one for this project) in canonical's
+# .claude/settings.local.json as permissions.additionalDirectories -- the
+# settings form of /add-dir. settings.local.json is per-user and untracked; keep
+# it out of git via .git/info/exclude in case no global ignore covers it.
+# Best effort: needs jq, never fails the hook.
+grant_clone_dir_access() {
+  local dir="$1" settings="${canonical}/.claude/settings.local.json" tmp
+  command -v jq >/dev/null 2>&1 || { log "jq not found; skipping additionalDirectories for ${dir}"; return 0; }
+  mkdir -p "${canonical}/.claude" || return 0
+  if ! git -C "$canonical" check-ignore -q .claude/settings.local.json 2>/dev/null; then
+    printf '.claude/settings.local.json\n' >> "${canonical}/.git/info/exclude" 2>/dev/null || true
+  fi
+  [[ -s "$settings" ]] || printf '{}\n' > "$settings" || return 0
+  if jq -e --arg d "$dir" '(.permissions.additionalDirectories // []) | index($d)' "$settings" >/dev/null 2>&1; then
+    return 0
+  fi
+  tmp="$(mktemp "${settings}.XXXXXX")" || return 0
+  if jq --arg d "$dir" '.permissions.additionalDirectories = ((.permissions.additionalDirectories // []) + [$d])' \
+       "$settings" > "$tmp" 2>/dev/null; then
+    mv "$tmp" "$settings" && log "added ${dir} to additionalDirectories in ${settings}"
+  else
+    rm -f "$tmp"
+    log "could not update ${settings} (invalid JSON?); skipping additionalDirectories"
+  fi
+}
+grant_clone_dir_access "$(dirname "$clone")"
 
 emit_context "agentstack: your Claude Code session clone is ready at ${clone}. Work there using ABSOLUTE paths -- never edit the canonical repo at ${canonical}. This is AI git workflow step 1 (session align), done for you. When the human says 'sync'/'ask', run: cd ${canonical} && ask sync."

@@ -457,7 +457,22 @@ The bootstrap is safe and idempotent:
 - **Not a consumer / any error** -> it adds no context and never fails the session.
 
 It then injects the clone path as session context, so the agent works in the clone
-from its first message. Install it into a consumer's `.claude/settings.json` with
+from its first message.
+
+**Clone read access (`/add-dir`).** A Claude Code session started in canonical is
+rooted there, so the clone lies outside its working directory and every read of
+a clone file would otherwise need a permission prompt (or fail outright under
+`permissions.blockReadsOutsideWorkingDirectories`). The bootstrap therefore adds
+the clone's per-project parent (e.g. `~/.claude/worktrees/<project>`, absolute)
+to `permissions.additionalDirectories` in canonical's
+`.claude/settings.local.json` -- the persistent settings form of `/add-dir`.
+Using the parent covers the current clone and every later one for the project.
+`settings.local.json` is per-user and never committed; the bootstrap adds it to
+`.git/info/exclude` if no ignore rule covers it. Idempotent (no duplicate
+entries), best effort (skipped with a log line if `jq` is missing or the file is
+not valid JSON). Settings are read at session start, so on the very first session
+that creates a project's first clone, run `/add-dir <clone>` by hand if a read is
+refused; every later session starts with access. Install it into a consumer's `.claude/settings.json` with
 [`scripts/install-session-start-hook.sh`](../scripts/install-session-start-hook.sh)
 (idempotent; merges, never clobbers existing settings; requires `jq`). Run it from
 the consumer **session clone** so the committed `.claude/settings.json` flows to
