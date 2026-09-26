@@ -1,6 +1,6 @@
 # Submodule Integration
 
-How to wire `agentstack` into a host project (e.g. `wrtstack`, `iotstack`, `printstack`).
+How to wire `agentstack` into a host project (a `consumer_repo`).
 
 ## Layout after integration
 
@@ -54,11 +54,11 @@ Required variables (created from template by `add-to-project.sh`):
 
 | Variable | Example | Purpose |
 |----------|---------|---------|
-| `PROJECT_NAME` | `wrtstack` | Repo directory name; used for `ask <name>` lookups and init messaging |
-| `DISPLAY_NAME` | `wrtstack` | Lowercase branding in init script tips |
+| `PROJECT_NAME` | `consumer_repo` | Repo directory name; used for `ask <name>` lookups and init messaging |
+| `DISPLAY_NAME` | `consumer_repo` | Lowercase branding in init script tips |
 | `CANONICAL_LOCAL_REPO` | (defaults to repo root) | Canonical local repo path; set only if the checkout lives elsewhere |
-| `ORIGIN_URL` | `git@github.com:farscapian/wrtstack.git` | For clone instructions in init output |
-| `ACTIVE_GUARD_PGREP` | `wrtstack (build\|flash)` | Optional regex for ask safety checks in agent tips |
+| `ORIGIN_URL` | `git@github.com:<owner>/consumer_repo.git` | For clone instructions in init output |
+| `ACTIVE_GUARD_PGREP` | `'consumer_repo (build\|flash)'` | Optional regex; `ask sync` / `ask up trim` block while it matches, and agent tips show it |
 
 **`origin` SHALL be SSH, and only SSH -- never HTTPS.** `ask up` and `ask
 publish` push a consumer's canonical repo to its own `origin` non-interactively;
@@ -103,9 +103,9 @@ git push origin main
 
 Re-run `./scripts/install-githooks.sh` in session clones after hook script changes.
 
-## Migrating existing projects (iotstack, printstack)
+## Migrating existing projects
 
-These repos have an inline `docs/` dir mixing generic + project content -- and that name now collides with the convention. Migration path:
+If a consumer_repo has an inline `docs/` dir mixing generic + project content -- and that name now collides with the convention. Migration path:
 
 1. Add `.agentstack` submodule
 2. Run `add-to-project.sh` (creates wrappers and a `docs/` stub)
@@ -116,4 +116,4 @@ Optional: keep project `scripts/init_*.sh` as one-line wrappers for backward com
 
 ## ask guard for new projects
 
-Add a case to `_ask_guard_active_sessions` in `~/.bash_aliases` (documented in `ask.md`). Use `PROJECT_NAME` / canonical local repo directory name for the case path.
+Set `ACTIVE_GUARD_PGREP` in the consumer_repo's canonical `.agentstack.env` (documented in `ask.md`). No agentstack code change is needed.

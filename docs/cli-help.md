@@ -1,6 +1,6 @@
 # ask CLI help menus
 
-How `ask` structures terminal help (iotstack-style). Help text lives in
+How `ask` structures terminal help. Help text lives in
 **external files** under `docs/help/`; shell code only routes to the right file.
 
 ## Design goals
@@ -30,7 +30,7 @@ How `ask` structures terminal help (iotstack-style). Help text lives in
 | `docs/help/ask-up-trim.txt` | `ask up trim help`, `ask help up trim` |
 | `docs/help/ask-publish.txt` | `ask publish help`, `ask help publish` |
 
-Naming convention (mirrors iotstack `iotstack-<command>.txt`):
+Naming convention (a consumer_repo CLI uses the same `consumer_repo-<command>.txt` shape):
 
 - `ask.txt` -- top-level command catalog
 - `ask-<command>.txt` -- one file per help topic the router can dispatch
@@ -67,7 +67,7 @@ Implementation helpers:
 
 ## Main menu format (`ask.txt`)
 
-Follow the iotstack main menu shape:
+Main menu shape:
 
 1. **Title line** -- `ask -- <one-line description>`
 2. **Short intro** -- pwd-oriented usage note (one paragraph)
@@ -120,16 +120,14 @@ main menu.
 | `docs/cli.md` | Log tags, global flags, log file paths |
 | `docs/cli-help.md` | This file -- help menu structure and maintenance |
 
-Optional future pattern (iotstack): `ask-<command>-detailed.txt` for deep dives
+Optional future pattern: `ask-<command>-detailed.txt` for deep dives
 referenced from quick help but not printed by default.
 
-## iotstack reference
+## consumer_repo pattern
 
-agentstack copied this pattern from the iotstack repo:
+A consumer_repo CLI follows the same layout:
 
-- `docs/help/iotstack.txt` -- main menu, commands only
-- `docs/help/iotstack-<command>.txt` -- per-command terminal help
-- `iotstack <command> help` and `iotstack help <command>`
+- `docs/help/consumer_repo.txt` -- main menu, commands only
+- `docs/help/consumer_repo-<command>.txt` -- per-command terminal help
+- `consumer_repo <command> help` and `consumer_repo help <command>`
 - Thin `help_*()` functions that `cat` external files
-
-See iotstack `docs/help/README.md` for its command catalog.

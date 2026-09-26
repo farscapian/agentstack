@@ -1,6 +1,6 @@
 # CLI preamble (per-invocation hygiene for consumer CLIs)
 
-Every consumer that ships a shell CLI (iotstack, printstack, wrtstack, ...) SHALL
+Every consumer that ships a shell CLI (`consumer_repo`) SHALL
 invoke the shared preamble `scripts/cli-preamble.sh` (from the `.agentstack`
 submodule) once at the top of `main()`, before it dispatches a subcommand. The
 preamble centralizes per-invocation setup that must be identical across every

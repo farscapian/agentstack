@@ -231,14 +231,8 @@ Do **not** disrupt long-running project CLI commands the human started on the ca
 Local-sync **if and only if** no blocking process is running. Each project may define `ACTIVE_GUARD_PGREP` in `.agentstack.env`:
 
 ```bash
-# Example: wrtstack
-pgrep -af 'wrtstack (build|flash)' || echo "safe to ask"
-
-# Example: iotstack
-pgrep -af '(/iotstack\.sh|/iotstack) ' || echo "safe to ask"
-
-# Example: printstack
-pgrep -af '(printstack\.sh|/printstack) ' || echo "safe to ask"
+# Example: consumer_repo
+pgrep -af 'consumer_repo (build|flash)' || echo "safe to ask"
 ```
 
 If anything matches: commit in the session clone, tell the human local-sync is pending, and wait.
@@ -384,7 +378,7 @@ When the human runs the project CLI from the canonical local repo, **watch logs 
 
 | Pattern | Where to configure |
 |---------|-------------------|
-| Session registry file (TSV) | Project `docs/workflow.md` or `cli.md` (e.g. iotstack `sessions.watch`) |
+| Session registry file (TSV) | Project `docs/workflow.md` or `cli.md` (e.g. `sessions.watch`) |
 | Terminal milestones | Project `docs/` |
 | `--create-log` session logs | Project `docs/cli.md` |
 

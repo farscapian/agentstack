@@ -68,7 +68,7 @@ CANONICAL_LOCAL_REPO=${CANONICAL_LOCAL_REPO}
 ORIGIN_URL=${ORIGIN_URL}
 
 # Optional: pgrep pattern while CLI is running (blocks ask sync)
-# ACTIVE_GUARD_PGREP=wrtstack (build|flash)
+# ACTIVE_GUARD_PGREP='consumer_repo (build|flash)'
 EOF
   ok "Created .agentstack.env"
 fi

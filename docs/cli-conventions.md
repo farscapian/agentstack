@@ -1,8 +1,8 @@
 # CLI conventions (host projects that ship a CLI)
 
 Requirements for any repo that consumes agentstack **and** ships a shell CLI
-(iotstack, printstack, wrtstack, ...). They are derived from the iotstack
-reference implementation and from `ask` itself. The terminal help-file *layout*
+(`consumer_repo`). They are derived from the reference consumer_repo CLI and
+from `ask` itself. The terminal help-file *layout*
 lives in [cli-help.md](cli-help.md); this file covers the CLI's **structure,
 output, flags, and behavior**. Load both when building or extending a project CLI.
 
@@ -18,7 +18,7 @@ deviate only with reason. All CLI text stays ASCII-only (see [conventions.md](co
   `BASH_SOURCE[0]` is the symlink's own path (e.g. `/usr/local/bin/<project>`),
   not its target, so a bare `dirname` resolves to the symlink's directory
   instead of the repo root and breaks every path built from `SCRIPT_DIR`
-  (iotstack's entrypoint already does this correctly; use it as the pattern):
+  (see the reference implementation below):
   `SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"`.
 - Guard the entrypoint so it can be sourced for tests:
   `if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then main "$@"; fi`.
@@ -42,7 +42,7 @@ requirements a conforming CLI SHALL meet:
   `<project> help <cmd>`. Every `cmd_<name>` checks `help` as its first arg and
   prints that command's file.
 - Contextual/per-entity help is encouraged where the CLI has a primary noun
-  (iotstack: `<project> help <role>`, `<project> <cmd> <role> help`).
+  (e.g. `<project> help <role>`, `<project> <cmd> <role> help`).
 
 ## 3. Message helpers with tagged, gated output (SHALL)
 
@@ -57,8 +57,8 @@ requirements a conforming CLI SHALL meet:
 ## 4. Global flags valid anywhere (SHALL)
 
 - A global-argv parser SHALL accept global flags **before or after** the
-  subcommand and rewrite the positional args (iotstack: `iotstack_parse_global_argv`
-  -> `IOTSTACK_ARGV`). `<project> -v update x` and `<project> update x -v` behave
+  subcommand and rewrite the positional args (e.g. `consumer_repo_parse_global_argv`
+  -> `CONSUMER_REPO_ARGV`). `<project> -v update x` and `<project> update x -v` behave
   identically.
 - Standard global set: `-v/--verbose` and `-q/--quiet` (mutually exclusive),
   `--timestamp`, `--dry-run`, `--json`, and log flags (`--create-log` /
@@ -68,10 +68,10 @@ requirements a conforming CLI SHALL meet:
 
 - Fail non-zero (via `err`, which exits 1); succeed zero. Do not swallow errors.
 - Every user-facing error SHALL name the fix, not just the fault:
-  - bad input -> list the valid values (iotstack unknown-role lists roles and
+  - bad input -> list the valid values (e.g. an unknown role lists roles and
     points to `<project> roles`);
-  - a recoverable condition -> print a copy-paste remediation command (iotstack
-    serial-port-in-use prints the exact `kill`/`screen` line);
+  - a recoverable condition -> print a copy-paste remediation command (e.g. a
+    serial-port-in-use error prints the exact `kill`/`screen` line);
   - a usage error -> reference the help file (`... (see: <project> <cmd> help)`).
 
 ## 6. Destructive or multi-target ops confirm (SHALL)
@@ -91,14 +91,14 @@ requirements a conforming CLI SHALL meet:
 ## 8. Discover valid inputs, do not hardcode (SHOULD)
 
 - Enumerate targets/roles/subjects from files or config at runtime rather than
-  baking a fixed list into the script (iotstack discovers roles from `roles.conf`
-  / `yamls/`). Keeps the CLI correct as the project grows and avoids the
+  baking a fixed list into the script (e.g. discover roles from a config file
+  or directory). Keeps the CLI correct as the project grows and avoids the
   org/path hardcoding this repo is trying to shed.
 
 ## 9. Deprecations forward with a warning (SHOULD)
 
 - Keep a renamed command working: `warn` that it is deprecated, name the
-  replacement, then forward to it (iotstack `commission` -> `matter commission`).
+  replacement, then forward to it (e.g. `<old>` -> `<group> <new>`).
   Remove only after a grace period.
 
 ## 10. Session logging (SHOULD)
@@ -110,7 +110,7 @@ requirements a conforming CLI SHALL meet:
 ## 11. Introspection: list and stop running work (SHOULD)
 
 - A CLI that launches long or parallel operations SHOULD offer a way to list
-  running invocations and stop them (iotstack `ps` / `kill`).
+  running invocations and stop them (e.g. `<project> ps` / `kill`).
 
 ## 12. Per-invocation preamble (SHALL)
 
@@ -142,8 +142,8 @@ the commit introducing this file.)
 
 ## Reference implementation
 
-- **iotstack** -- `iotstack.sh` (entrypoint, `main()` dispatch, message helpers,
-  global-argv parser) and `docs/help/*.txt` (help catalog). The fullest example.
+- **consumer_repo** -- `consumer_repo.sh` (entrypoint, `main()` dispatch, message
+  helpers, global-argv parser) and `docs/help/*.txt` (help catalog).
 - **ask** -- `scripts/ask.sh` + `scripts/lib/ask-aliases.sh` follow the
   help-file half and the `LOG_TO_FILE` logging pattern.
 

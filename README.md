@@ -20,7 +20,7 @@ When mounted as a submodule in a host project:
 
 ## Quick start (new project)
 
-From an existing project repo (e.g. `wrtstack`):
+From an existing project repo (e.g. `consumer_repo`):
 
 ```bash
 # 1. Add submodule

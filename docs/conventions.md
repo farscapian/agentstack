@@ -3,13 +3,12 @@
 ## Naming
 
 **Always use lowercase for the project display name** (from `DISPLAY_NAME` in `.agentstack.env`). Examples:
-- OK: `wrtstack build gw-wrt`
-- OK: `iotstack flash matrixdisplay`
-- BAD: ~~WrtStack~~, ~~IoT Stack~~, ~~PrintStack~~
+- OK: `consumer_repo build`
+- BAD: ~~Consumer_Repo~~, ~~ConsumerRepo~~
 
 This applies in code comments, documentation, help text, and all user-facing messages.
 
-Script and hostname names may use their own historical conventions (`pi-bootstrap`, `usbproxy.printstack.local`) -- do not rename unless explicitly asked.
+Script and hostname names may use their own historical conventions (e.g. `pi-bootstrap`) -- do not rename unless explicitly asked.
 
 ## ASCII-only text
 

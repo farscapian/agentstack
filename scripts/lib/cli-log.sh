@@ -19,7 +19,7 @@ AS_CLI_LOG_FILE=""
 : "${AGENTSTACK_CLI_LOG_DIR:=${HOME}/.agentstack/logs}"
 : "${AGENTSTACK_CLI_LOG_PREFIX:=cli}"
 
-# Terminal colors (iotstack-style). Message text stays ASCII; tags are colored when enabled.
+# Terminal colors. Message text stays ASCII; tags are colored when enabled.
 AS_CLI_COLOR_RED=$'\033[0;31m'
 AS_CLI_COLOR_GRN=$'\033[0;32m'
 AS_CLI_COLOR_YLW=$'\033[0;33m'

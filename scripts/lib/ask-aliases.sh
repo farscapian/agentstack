@@ -36,7 +36,7 @@ source "${_ASK_ALIASES_LIB_DIR}/cli-log.sh"
 _ASK_REPO_ROOT="$(cd "${_ASK_ALIASES_LIB_DIR}/../.." && pwd)"
 _ASK_HELP_DIR="${_ASK_REPO_ROOT}/docs/help"
 
-# Print a help menu from docs/help/ (iotstack-style external .txt files).
+# Print a help menu from docs/help/ (external .txt files).
 _ask_cat_help() {
   local file="${_ASK_HELP_DIR}/$1"
   if [[ ! -f "$file" ]]; then
@@ -245,28 +245,19 @@ _ask_sync_target_from_worktree() {
 _ask_guard_active_sessions() {
   local sync_target="$1"
 
-  # Match on the repo directory name (basename of the resolved canonical path),
-  # so the guard is independent of where the human keeps their checkouts.
-  case "${sync_target##*/}" in
-    iotstack)
-      if pgrep -af '(/iotstack\.sh|/iotstack) ' >/dev/null 2>&1; then
-        echo "ask: iotstack is running -- wait for it to finish" >&2
-        return 1
-      fi
-      ;;
-    printstack)
-      if pgrep -af '(printstack\.sh|/printstack) ' >/dev/null 2>&1; then
-        echo "ask: printstack is running -- wait for it to finish" >&2
-        return 1
-      fi
-      ;;
-    wrtstack)
-      if pgrep -af 'wrtstack (build|flash)' >/dev/null 2>&1; then
-        echo "ask: wrtstack is running -- wait for it to finish" >&2
-        return 1
-      fi
-      ;;
-  esac
+  # Consumers opt in via ACTIVE_GUARD_PGREP in the canonical .agentstack.env.
+  # Read it with sed rather than sourcing so an unquoted pattern such as
+  # consumer_repo (build|flash) does not break the env parse.
+  local env_file="${sync_target}/.agentstack.env" pattern
+  [[ -f "$env_file" ]] || return 0
+  pattern=$(sed -n 's/^[[:space:]]*ACTIVE_GUARD_PGREP=//p' "$env_file" | tail -n 1)
+  pattern="${pattern%\"}"; pattern="${pattern#\"}"
+  pattern="${pattern%\'}"; pattern="${pattern#\'}"
+  [[ -n "$pattern" ]] || return 0
+  if pgrep -af "$pattern" >/dev/null 2>&1; then
+    echo "ask: ${sync_target##*/} is running -- wait for it to finish" >&2
+    return 1
+  fi
 
   return 0
 }

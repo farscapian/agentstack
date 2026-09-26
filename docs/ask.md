@@ -1,6 +1,6 @@
 # ask -- local-sync with canonical local repo
 
-Human-side helper for the AI git workflow step **local-sync** (session clone -> canonical local repo via the `local-sync` remote). Agents commit in the session clone; the human runs `ask sync` to local-sync with the canonical local repo, reviews, then `git push origin main`. Bare `ask` shows the main help menu (iotstack-style).
+Human-side helper for the AI git workflow step **local-sync** (session clone -> canonical local repo via the `local-sync` remote). Agents commit in the session clone; the human runs `ask sync` to local-sync with the canonical local repo, reviews, then `git push origin main`. Bare `ask` shows the main help menu.
 
 **Canonical source:** [`scripts/ask.sh`](../scripts/ask.sh) and [`scripts/lib/ask-aliases.sh`](../scripts/lib/ask-aliases.sh) (tracked). Install the thin `ask()` wrapper with [`scripts/install-shell-aliases.sh`](../scripts/install-shell-aliases.sh) (both `init_*_session.sh` call it). Do **not** hand-edit the managed block in `~/.bash_aliases`.
 
@@ -57,7 +57,7 @@ ask publish help
 (`sync all`, `up trim`) and per-command flags appear in their own
 help files under `docs/help/`. Structure: [cli-help.md](cli-help.md).
 
-Same pattern as iotstack (`iotstack <command> help`, files in `docs/help/`).
+Files live in `docs/help/` (see [cli-help.md](cli-help.md)).
 
 **`ask sync`** -- local-sync handoff: session clone -> canonical local repo. Human reviews before publishing.
 Before handoff, **auto-syncs** any session clone behind canonical (no prompt), checks that
@@ -109,15 +109,15 @@ commands, run from the canonical local repo. `ask up trim` is exempt (see
 [ask up trim](#ask-up-trim-consolidate-and-prune)); read-only commands (`status`, `info`,
 `list`, `discover`, `drop`) also work from a session clone.
 
-`ask sync` refuses to run while long-running tools are active on the canonical local repo (local-sync updates its working tree via `receive.denyCurrentBranch = updateInstead`):
+`ask sync` refuses to run while long-running tools are active on the canonical local repo (local-sync updates its working tree via `receive.denyCurrentBranch = updateInstead`).
 
-| Repo | Blocks while |
-|------|----------------|
-| iotstack | `iotstack` / `iotstack.sh` running |
-| printstack | `printstack` / `printstack.sh` running |
-| wrtstack | `wrtstack (build|flash)` running |
+The guard reads `ACTIVE_GUARD_PGREP` from the consumer_repo's canonical `.agentstack.env` and blocks while `pgrep -af` matches it. Example:
 
-To add a guard for a new project, extend `_ask_guard_active_sessions` in `scripts/lib/ask-aliases.sh` (see Source below).
+```bash
+ACTIVE_GUARD_PGREP='consumer_repo (build|flash)'
+```
+
+Unset or empty means no guard. `ask up trim` applies the same check (skip, not fail).
 
 ## Workflow
 
@@ -156,7 +156,7 @@ HARD RULES). `ask drop` and `ask up trim` are the **only** supported removal pat
 
 ```bash
 ask up trim                 # consumer inferred from pwd
-ask up trim iotstack        # named consumer
+ask up trim consumer_repo   # named consumer
 ask up trim --all           # every configured consumer
 ask up trim --dry-run       # plan only (never removes clones)
 ask up trim --yes           # skip confirmation prompt
@@ -171,7 +171,7 @@ Before acting, it prints **pwd**, the **canonical** repo, each session clone (HE
 behind-canonical, dirty/unlanded), tarball destinations, and a **keep/prune plan**. Archives
 and removals run only after `--yes` or an interactive `y` (not on `--dry-run`).
 
-`ask publish` calls `ask up trim --yes` for each consumer as its final step (opt out with `ASK_PUBLISH_AUTOTRIM=0` in `.agentstack.env`; legacy `ASK_UP_ALL_AUTOTRIM=0`, `ASS_PUBLISH_AUTOTRIM=0`, and `ASS_UP_ALL_AUTOTRIM=0` still honored). Set `AGENTSTACK_CLONE_ARCHIVE_DIR` to control where tarballs land (e.g. `~/.iotstack/archives/agent_clones`).
+`ask publish` calls `ask up trim --yes` for each consumer as its final step (opt out with `ASK_PUBLISH_AUTOTRIM=0` in `.agentstack.env`; legacy `ASK_UP_ALL_AUTOTRIM=0`, `ASS_PUBLISH_AUTOTRIM=0`, and `ASS_UP_ALL_AUTOTRIM=0` still honored). Set `AGENTSTACK_CLONE_ARCHIVE_DIR` to control where tarballs land (e.g. `~/.consumer_repo/archives/agent_clones`).
 
 ## ask list (session clones)
 
