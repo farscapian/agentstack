@@ -904,7 +904,7 @@ _agentstack_list_ahead_behind() {
 agentstack_list() {
   local -a _agentstack_argv clones=() tlines=() unsynced=()
   local -a remotes=() remote_shas=() remote_notes=() remote_widths=()
-  local canonical origin repo_name pwd_here clone arg show_remotes=0
+  local canonical origin pwd_here clone arg show_remotes=0
   local i k r agent head ahead behind wip ready notes disp_path idx_disp title
   local sha note url reasons remote_head="" remote_sep="" remote_cells cell
   local TITLE_W=40
@@ -927,7 +927,6 @@ agentstack_list() {
 
   canonical=$(_agentstack_resolve_sync_target "") || return 1
   canonical=$(readlink -f "$canonical")
-  repo_name=$(basename "$canonical")
   pwd_here=$(readlink -f "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")
 
   origin=$(git -C "$canonical" remote get-url origin 2>/dev/null) || {
@@ -935,7 +934,6 @@ agentstack_list() {
     return 1
   }
 
-  _agentstack_info "agentstack list: ${repo_name}"
   _agentstack_info "canonical: ${canonical} (main @ $(git -C "$canonical" rev-parse --short main 2>/dev/null || echo '?'))"
 
   if [[ "$show_remotes" -eq 1 ]]; then
@@ -1102,8 +1100,7 @@ agentstack_sync_all() {
   }
 
   can_head=$(git -C "$canonical" rev-parse --short main 2>/dev/null || echo '?')
-  _agentstack_info "agentstack sync all: ${repo_name} @ ${can_head}"
-  _agentstack_info "canonical: ${canonical}"
+  _agentstack_info "canonical: ${canonical} (main @ ${can_head})"
   [[ "$dry_run" == 1 ]] && _agentstack_info "agentstack sync all: dry-run (no changes)"
 
   while IFS= read -r clone; do
@@ -2008,7 +2005,6 @@ agentstack_up()
 
   _agentstack_require_ssh_remote "$sync_target" || return 1
 
-  _agentstack_info "agentstack up: ${sync_target} -> origin main"
   git -C "$sync_target" push origin main
 }
 
@@ -2608,7 +2604,7 @@ agentstack_new() {
 # --adopt, adopt any that are not yet agentstack-aware.
 agentstack_discover() {
   local -a _agentstack_argv clones=()
-  local do_adopt=0 arg canonical origin repo_name clone n_unadopted=0
+  local do_adopt=0 arg canonical origin clone n_unadopted=0
 
   if _agentstack_help_requested "${1:-}"; then
     agentstack_help_discover
@@ -2624,12 +2620,11 @@ agentstack_discover() {
 
   canonical=$(_agentstack_resolve_sync_target "") || return 1
   canonical=$(readlink -f "$canonical")
-  repo_name=$(basename "$canonical")
   origin=$(git -C "$canonical" remote get-url origin 2>/dev/null) || {
     _agentstack_err "agentstack discover: canonical has no origin remote"; return 1
   }
 
-  _agentstack_info "agentstack discover: ${repo_name} -- agent worktrees under: ${AGENT_SESSION_CLONE_PARENT}"
+  _agentstack_info "agent worktrees under: ${AGENT_SESSION_CLONE_PARENT}"
   mapfile -t clones < <(agent_session_clones_list "$origin")
   if [[ ${#clones[@]} -eq 0 ]]; then
     _agentstack_info "agentstack discover: none found (start one with: agentstack new <branch>)"

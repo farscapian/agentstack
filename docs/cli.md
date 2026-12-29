@@ -17,6 +17,12 @@ Tags are colored on a TTY: blue `[INFO]`, green `[OK]`, yellow
 `[WARN]`, red `[ERR]`, dim `[DEBUG]`. Set `NO_COLOR=1` or `AS_CLI_COLOR=0` to
 disable. Log files (`--log-id`) always store plain ASCII tags without escapes.
 
+## No command banners
+
+A command never opens with a line that only repeats what was typed or where it
+runs, such as `[INFO] agentstack list: <repo>`. Every `[INFO]` line must tell the
+reader something new: a path, a commit, a count, a result or a next step.
+
 ## Global flags
 
 Valid **before or after** any subcommand (`_as_cli_parse_global_argv`) and kept through nested calls.
