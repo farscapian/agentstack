@@ -4,12 +4,16 @@
 
 agentstack_load_config() {
   local start_dir="${1:-}"
-  local dir config_file
+  local dir config_file top
 
   if [[ -z "$start_dir" ]]; then
     start_dir="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
   fi
   dir="$(readlink -f "$start_dir")"
+  # Never look above the git root: a checkout nested in a consumer (its .agentstack
+  # submodule) must not pick up that consumer's .agentstack.env.
+  top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || top=""
+  [[ -n "$top" ]] && top="$(readlink -f "$top")"
 
   while [[ "$dir" != "/" ]]; do
     config_file="${dir}/.agentstack.env"
@@ -19,6 +23,7 @@ agentstack_load_config() {
       AGENTSTACK_CONFIG_FILE="$config_file"
       return 0
     fi
+    [[ "$dir" == "$top" ]] && break
     dir="$(dirname "$dir")"
   done
 
@@ -48,6 +53,8 @@ agentstack_infer_config() {
   [[ -n "$start_dir" ]] || return 1
   dir="$(readlink -f "$start_dir")"
   git -C "$dir" rev-parse --is-inside-work-tree &>/dev/null || return 1
+  # A submodule checkout has no session identity of its own.
+  [[ -z "$(git -C "$dir" rev-parse --show-superproject-working-tree 2>/dev/null)" ]] || return 1
 
   canonical=""
   if canonical=$(git -C "$dir" remote get-url local-sync 2>/dev/null); then

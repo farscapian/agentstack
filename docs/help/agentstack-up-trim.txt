@@ -19,6 +19,9 @@ Options:
   --archive-dir <path>
                       Override archive directory for .tar.gz files
 
+From the agentstack repo itself only agentstack can be trimmed: --all and other
+project names are refused, since agentstack never reads a consumer's .agentstack.env.
+
 Run from canonical or a session clone. Kept set = pwd clone (when applicable) plus
 --keep-latest N clones by mtime. Rollover target = newest mtime in the kept set.
 Rolls uncommitted work from older clones into the rollover target, then archives

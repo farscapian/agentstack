@@ -89,7 +89,7 @@ Entry point: [`scripts/agentstack.sh`](scripts/agentstack.sh). After [`scripts/i
 | `agentstack up trim --yes` | Skip confirmation prompt |
 | `agentstack up trim --keep-latest N` | Keep N most-recently-modified clones (default 1) |
 | `agentstack up trim --no-rollover` | Keep dirty older clones instead of rolling work over |
-| `agentstack publish` | `agentstack up` agentstack, then bump `.agentstack` in consumers, auto-trim clones |
+| `agentstack publish` | `agentstack up` agentstack, then bump `.agentstack` in consumers (never reads their `.agentstack.env`) |
 
 ### Help
 

@@ -16,8 +16,8 @@ For each consumer repo:
     a gitignored .agentstack-bump watch file in every clone; the bump rides
     along on the agent's next commit and reaches canonical via agentstack sync.
 
-After each consumer, runs agentstack up trim --yes unless autotrim is disabled
-(AGENTSTACK_PUBLISH_AUTOTRIM=0; legacy ASK_PUBLISH_AUTOTRIM=0 still honored).
+Never reads a consumer's .agentstack.env, and so does not trim consumer session
+clones. To trim, run agentstack up trim from the consumer repo.
 
 Usage:
   agentstack publish

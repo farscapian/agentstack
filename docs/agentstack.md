@@ -88,7 +88,7 @@ Cannot be combined with `-f` or `--stashes`. On `agentstack up` it requires `--s
 - **No in-flight session clone** -- `git submodule update --remote` to see the delta it would adopt. If that delta is **action-free** (no `CONSUMER-ACTION:` in any producer commit), **auto-commit** the bump (`Bump .agentstack to <sha>`) and `git push origin main`. If the delta **carries a `CONSUMER-ACTION:`**, do **not** auto-commit (a blind pointer move would skip the actions) -- restore the submodule and report the consumer under "need agent (actions)" so an agent session reconciles it. That deferral is not left to chance: the next `init_*_session.sh` for the consumer detects the behind-remote action-bearing delta and **drops the `.agentstack-bump` watch file**, so its pre-commit reminder keeps resurfacing on every commit until the agent reconciles -- a persistent nudge, not a commit blocker (see [workflow.md](workflow.md#the-agentstack-bump-watch-file)). Unchanged consumers report "already current".
 - **In-flight session clone(s)** -- uncommitted changes, or commits ahead of `local-sync/main`. Auto-committing the canonical bump would turn an in-flight clone's next `agentstack sync` into a non-fast-forward, so canonical is left untouched. Instead `agentstack publish` drops a gitignored **`.agentstack-bump` watch file** in every clone of that consumer (see [The .agentstack-bump watch file](workflow.md#the-agentstack-bump-watch-file)). The bump then **rides along**: the agent applies the submodule update on its next commit, and the bump reaches canonical via that agent's normal `agentstack` (a fast-forward). Other clones find canonical already current on their next align and just clear the flag.
 
-The loop is per-consumer resilient: one failure (update, commit, or push) is logged and counted but does not abort the rest. A summary line reports `bumped / already current / flagged (in-flight) / need agent (actions) / trim-skipped / failed`.
+The loop is per-consumer resilient: one failure (update, commit, or push) is logged and counted but does not abort the rest. A summary line reports `bumped / already current / flagged (in-flight) / need agent (actions) / failed`.
 
 **Conventions**
 
@@ -171,7 +171,7 @@ Before acting, it prints **pwd**, the **canonical** repo, each session clone (HE
 behind-canonical, dirty/unlanded), tarball destinations, and a **keep/prune plan**. Archives
 and removals run only after `--yes` or an interactive `y` (not on `--dry-run`).
 
-`agentstack publish` calls `agentstack up trim --yes` for each consumer as its final step (opt out with `AGENTSTACK_PUBLISH_AUTOTRIM=0` in `.agentstack.env`; legacy `ASK_PUBLISH_AUTOTRIM=0`, `ASK_UP_ALL_AUTOTRIM=0`, `ASS_PUBLISH_AUTOTRIM=0`, and `ASS_UP_ALL_AUTOTRIM=0` still honored). Set `AGENTSTACK_CLONE_ARCHIVE_DIR` to control where tarballs land (e.g. `~/.consumer_repo/archives/agent_clones`).
+agentstack itself never reads a consumer's `.agentstack.env`. `agentstack publish` therefore does not trim consumer clones, and `agentstack up trim --all` / `agentstack up trim <consumer>` are refused with pwd inside the agentstack repo; run `agentstack up trim` from the consumer. `AGENTSTACK_PUBLISH_AUTOTRIM` (and its `ASK_*` / `ASS_*` predecessors) no longer has any effect. Set `AGENTSTACK_CLONE_ARCHIVE_DIR` to control where tarballs land (e.g. `~/.consumer_repo/archives/agent_clones`).
 
 ## agentstack list (session clones)
 

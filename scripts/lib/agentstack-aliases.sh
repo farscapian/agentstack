@@ -2621,16 +2621,8 @@ agentstack_discover() {
 _agentstack_up_trim_load_env() {
   local canonical="$1" env_file="${canonical}/.agentstack.env"
   PROJECT_NAME="$(basename "$canonical")"
+  # Reset before sourcing so one consumer's value does not leak into the next (--all).
   AGENTSTACK_CLONE_ARCHIVE_DIR=""
-  # Reset all to empty before sourcing so a value from one consumer's env file
-  # does not leak to the next consumer in the agentstack publish loop. The default (on)
-  # and legacy fallbacks are applied in _agentstack_up_trim_autotrim_enabled.
-  AGENTSTACK_PUBLISH_AUTOTRIM=""
-  # Pre-rename (ask, ass) names, still honored for envs that predate the renames.
-  ASK_PUBLISH_AUTOTRIM=""
-  ASK_UP_ALL_AUTOTRIM=""
-  ASS_PUBLISH_AUTOTRIM=""
-  ASS_UP_ALL_AUTOTRIM=""
   [[ -f "$env_file" ]] || return 0
   # Skip ACTIVE_GUARD_PGREP: an unquoted pattern such as consumer_repo (build|flash)
   # is a syntax error that drops every later line. _agentstack_guard_active_sessions
@@ -2638,14 +2630,6 @@ _agentstack_up_trim_load_env() {
   # shellcheck source=/dev/null
   source <(grep -v '^[[:space:]]*ACTIVE_GUARD_PGREP=' "$env_file")
   return 0
-}
-
-_agentstack_up_trim_autotrim_enabled() {
-  local canonical="$1"
-  _agentstack_up_trim_load_env "$canonical"
-  # Prefer AGENTSTACK_PUBLISH_AUTOTRIM; honor the pre-rename
-  # ASK_PUBLISH_AUTOTRIM / ASK_UP_ALL_AUTOTRIM, then the older ASS_PUBLISH_AUTOTRIM / ASS_UP_ALL_AUTOTRIM; default on.
-  [[ "${AGENTSTACK_PUBLISH_AUTOTRIM:-${ASK_PUBLISH_AUTOTRIM:-${ASK_UP_ALL_AUTOTRIM:-${ASS_PUBLISH_AUTOTRIM:-${ASS_UP_ALL_AUTOTRIM:-1}}}}}" != "0" ]]
 }
 
 # Returns: 0 ok to trim; 2 skip (consumer CLI / long-running tool active -- a
@@ -3052,6 +3036,14 @@ _agentstack_up_trim_one() {
   return 0
 }
 
+# True when pwd is a checkout of agentstack itself (canonical, session clone, or a
+# consumer's .agentstack submodule) rather than a consumer repo.
+_agentstack_pwd_is_template() {
+  local here
+  here=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  [[ -f "${here}/scripts/agentstack.sh" && -f "${here}/scripts/lib/agentstack-aliases.sh" ]]
+}
+
 agentstack_up_trim() {
   local repo="" all=0 dry_run=0 yes=0 no_rollover=0 keep_latest=1 archive_dir=""
   local name host failed=0 ok=0
@@ -3098,6 +3090,15 @@ agentstack_up_trim() {
     shift
   done
 
+  # HARD RULE: agentstack itself never reads a consumer's .agentstack.env. Trim
+  # needs it (guard, archive dir), so consumers are trimmed from their own repo.
+  if _agentstack_pwd_is_template \
+      && [[ "$all" == 1 || ( -n "$repo" && "$repo" != agentstack ) ]]; then
+    _agentstack_err "agentstack up trim: refusing to trim consumers from the agentstack repo (would read their .agentstack.env)"
+    _agentstack_err "agentstack up trim:   cd to the consumer repo and run: agentstack up trim"
+    return 1
+  fi
+
   if [[ "$all" == 1 ]]; then
     local rc skipped=0
     while IFS= read -r host; do
@@ -3129,6 +3130,7 @@ agentstack_up_trim() {
 }
 
 # Run only from agentstack canonical local repo; agentstack up template, refresh consumers.
+# Must never read a consumer's .agentstack.env (so it does not trim consumer clones).
 _agentstack_publish_assert_here() {
   local here sync_root
 
@@ -3274,8 +3276,8 @@ agentstack_publish()
   local as_sha
   as_sha=$(git rev-parse --short HEAD) || return 1
 
-  local host name busy iclone ireason sub_sha clone n_flag old_sha new_sha trim_rc
-  local bumped=0 flagged=0 current=0 failed=0 needs_agent=0 trim_skipped=0
+  local host name busy iclone ireason sub_sha clone n_flag old_sha new_sha
+  local bumped=0 flagged=0 current=0 failed=0 needs_agent=0
   while IFS= read -r host; do
     [[ -n "$host" ]] || continue
     name=$(basename "$host")
@@ -3337,25 +3339,9 @@ agentstack_publish()
         fi
       fi
     fi
-
-    if _agentstack_up_trim_autotrim_enabled "$host"; then
-      agentstack_up_trim "$name" --yes
-      trim_rc=$?
-      if [[ "$trim_rc" -eq 0 ]]; then
-        _agentstack_info "  consolidated and pruned"
-      elif [[ "$trim_rc" -eq 2 ]]; then
-        _agentstack_warn "  trim skipped (consumer CLI/session active)"
-        trim_skipped=$((trim_skipped + 1))
-      else
-        _agentstack_err "  trim failed (logged; continuing)"
-        failed=$((failed + 1))
-      fi
-    else
-      _agentstack_info "  autotrim disabled (AGENTSTACK_PUBLISH_AUTOTRIM=0)"
-    fi
   done < <(_agentstack_publish_consumer_roots | sort -u)
 
-  local summary="done -- ${bumped} bumped, ${current} already current, ${flagged} flagged (in-flight), ${needs_agent} need agent (actions), ${trim_skipped} trim-skipped, ${failed} failed"
+  local summary="done -- ${bumped} bumped, ${current} already current, ${flagged} flagged (in-flight), ${needs_agent} need agent (actions), ${failed} failed"
   if [[ "$failed" -eq 0 ]]; then
     _agentstack_ok "publish: ${summary}"
   else
