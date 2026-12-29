@@ -335,7 +335,7 @@ _ask_session_init_time() {
   stat -c %Y "$gitdir" 2>/dev/null || echo 0
 }
 
-# Parse ask / ask up args: optional -f/--force, --stashes, --from-session-clone=<n>,
+# Parse ask / ask up args: optional -f/--force, --stashes, --session-clone=<n>,
 # --sync, -h/--help. Pwd-oriented (no repo name).
 # Sets _ASK_PARSE_FORCE (0|1), _ASK_PARSE_STASHES (0|1), _ASK_PARSE_SYNC (0|1),
 # _ASK_PARSE_FROM_CLONE (ask list index, or empty).
@@ -354,15 +354,15 @@ _ask_parse_args() {
       --stashes)
         _ASK_PARSE_STASHES=1
         ;;
-      --from-session-clone=*)
+      --session-clone=*)
         _ASK_PARSE_FROM_CLONE="${1#*=}"
         if [[ ! "$_ASK_PARSE_FROM_CLONE" =~ ^[1-9][0-9]*$ ]]; then
-          _ask_err "ask sync: --from-session-clone needs a session number from 'ask list' (e.g. --from-session-clone=1)"
+          _ask_err "ask sync: --session-clone needs a session number from 'ask list' (e.g. --session-clone=1)"
           return 1
         fi
         ;;
-      --from-session-clone)
-        _ask_err "ask sync: --from-session-clone needs a session number from 'ask list' (e.g. --from-session-clone=1)"
+      --session-clone)
+        _ask_err "ask sync: --session-clone needs a session number from 'ask list' (e.g. --session-clone=1)"
         return 1
         ;;
       --sync)
@@ -386,7 +386,7 @@ _ask_parse_args() {
 
   if [[ -n "$_ASK_PARSE_FROM_CLONE" ]] \
       && [[ "$_ASK_PARSE_FORCE" == 1 || "$_ASK_PARSE_STASHES" == 1 ]]; then
-    _ask_err "ask sync: --from-session-clone cannot be combined with -f/--force or --stashes"
+    _ask_err "ask sync: --session-clone cannot be combined with -f/--force or --stashes"
     return 1
   fi
 
@@ -1744,7 +1744,7 @@ _ask_handoff_reconcile_clone() {
     _ask_err "ask:   NET-NEW changes as a fresh commit on top of canonical, then re-run ask:"
     _ask_err "ask:     git -C '${clone}' reset --soft local-sync/main && git -C '${clone}' commit"
     _ask_err "ask:   If the rewrite is intended, make the clone win instead (see ask list for <n>):"
-    _ask_err "ask:     ask sync --from-session-clone=<n>"
+    _ask_err "ask:     ask sync --session-clone=<n>"
     return 1
   fi
   git -C "$clone" submodule update --recursive >/dev/null 2>&1 || true
@@ -1877,7 +1877,7 @@ _ask_realign_clones_after_replace() {
   return 0
 }
 
-# ask sync --from-session-clone=<n>: session clone #n wins over canonical. Unpublished
+# ask sync --session-clone=<n>: session clone #n wins over canonical. Unpublished
 # canonical commits that the clone lacks are removed from main, after a prompt.
 # Commits already on origin/main are never removed.
 _ask_replace_from_clone() {
@@ -2093,7 +2093,7 @@ ask_up()
   fi
 
   if [[ "$_ASK_PARSE_SYNC" != 1 ]] && [[ "$_ASK_PARSE_FORCE" == 1 || "$_ASK_PARSE_STASHES" == 1 || -n "$_ASK_PARSE_FROM_CLONE" ]]; then
-    _ask_err "ask up: -f/--force, --stashes, and --from-session-clone configure the ask sync handoff and require --sync (try: ask up --sync -f)"
+    _ask_err "ask up: -f/--force, --stashes, and --session-clone configure the ask sync handoff and require --sync (try: ask up --sync -f)"
     return 1
   fi
 

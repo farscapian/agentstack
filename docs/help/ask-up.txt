@@ -10,7 +10,7 @@ Usage:
   ask up --sync
   ask up --sync -f
   ask up --sync --stashes
-  ask up --sync --from-session-clone=<n>
+  ask up --sync --session-clone=<n>
 
 Subcommands:
 
@@ -22,7 +22,7 @@ Options:
                       Requires --sync (configures the handoff step).
   --stashes           See ask sync help. Opt in to canonical stash prompts during handoff.
                       Requires --sync (configures the handoff step).
-  --from-session-clone=<n>
+  --session-clone=<n>
                       See ask sync help. Session clone #n wins over canonical.
                       Requires --sync (configures the handoff step).
 
