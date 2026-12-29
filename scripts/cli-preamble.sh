@@ -76,7 +76,7 @@ toggle() {
 }
 
 # True when $1 is an AGENT SESSION CLONE/WORKTREE rather than a canonical consumer
-# repo. This preamble is intended ONLY for a human (or `ask`) operating on the
+# repo. This preamble is intended ONLY for a human (or `agentstack`) operating on the
 # canonical repo; in a clone it must be a strict no-op, because auto-committing
 # there would create commits that fight session alignment (canonical always wins).
 # Signals (any one is decisive):

@@ -54,19 +54,19 @@ Required variables (created from template by `add-to-project.sh`):
 
 | Variable | Example | Purpose |
 |----------|---------|---------|
-| `PROJECT_NAME` | `consumer_repo` | Repo directory name; used for `ask <name>` lookups and init messaging |
+| `PROJECT_NAME` | `consumer_repo` | Repo directory name; used for `agentstack <name>` lookups and init messaging |
 | `DISPLAY_NAME` | `consumer_repo` | Lowercase branding in init script tips |
 | `CANONICAL_LOCAL_REPO` | (defaults to repo root) | Canonical local repo path; set only if the checkout lives elsewhere |
 | `ORIGIN_URL` | `git@github.com:<owner>/consumer_repo.git` | For clone instructions in init output |
-| `ACTIVE_GUARD_PGREP` | `'consumer_repo (build\|flash)'` | Optional regex; `ask sync` / `ask up trim` block while it matches, and agent tips show it |
+| `ACTIVE_GUARD_PGREP` | `'consumer_repo (build\|flash)'` | Optional regex; `agentstack sync` / `agentstack up trim` block while it matches, and agent tips show it |
 
-**`origin` SHALL be SSH, and only SSH -- never HTTPS.** `ask up` and `ask
+**`origin` SHALL be SSH, and only SSH -- never HTTPS.** `agentstack up` and `agentstack
 publish` push a consumer's canonical repo to its own `origin` non-interactively;
 an HTTPS remote hangs on a `Username for 'https://...'` prompt (and GitHub no
-longer accepts a plain password there anyway -- only a PAT), which blocks `ask
-up` outright and, in `ask publish`'s per-consumer loop, stalls every consumer
+longer accepts a plain password there anyway -- only a PAT), which blocks `agentstack
+up` outright and, in `agentstack publish`'s per-consumer loop, stalls every consumer
 queued behind it. `add-to-project.sh` refuses to wire up a host repo whose
-`origin` isn't `git@...`/`ssh://...`, and `ask up` / `ask publish` refuse to
+`origin` isn't `git@...`/`ssh://...`, and `agentstack up` / `agentstack publish` refuse to
 push over one -- fix with `git remote set-url origin
 git@<host>:<owner>/<repo>.git`.
 
@@ -74,7 +74,7 @@ git@<host>:<owner>/<repo>.git`.
 
 Host `CLAUDE.md` should:
 1. State project purpose in a short intro
-2. Link generic workflow: `.docs/workflow.md`, `ask.md`
+2. Link generic workflow: `.docs/workflow.md`, `agentstack.md`
 3. Index project-specific files under `docs/`
 4. Repeat quick rules: session clones, never push origin, lowercase branding
 
@@ -89,7 +89,7 @@ cd /path/to/<project>   # wherever you cloned it
 git config receive.denyCurrentBranch updateInstead
 ```
 
-This lets `ask` local-sync from session clones directly into the canonical local repo working tree.
+This lets `agentstack` local-sync from session clones directly into the canonical local repo working tree.
 
 ## Updating agentstack
 
@@ -114,6 +114,6 @@ If a consumer_repo has an inline `docs/` dir mixing generic + project content --
 
 Optional: keep project `scripts/init_*.sh` as one-line wrappers for backward compatibility.
 
-## ask guard for new projects
+## agentstack guard for new projects
 
-Set `ACTIVE_GUARD_PGREP` in the consumer_repo's canonical `.agentstack.env` (documented in `ask.md`). No agentstack code change is needed.
+Set `ACTIVE_GUARD_PGREP` in the consumer_repo's canonical `.agentstack.env` (documented in `agentstack.md`). No agentstack code change is needed.

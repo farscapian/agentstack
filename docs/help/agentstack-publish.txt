@@ -1,9 +1,9 @@
-ask publish -- local-sync and push agentstack, refresh .agentstack in consumer repos
+agentstack publish -- local-sync and push agentstack, refresh .agentstack in consumer repos
 
 Run only from the agentstack canonical local repo (not a session clone).
 First adopts any unadopted agent worktrees for this repo (implicit
-ask discover --adopt) so their work is ask-aware and included in the handoff.
-Then publishes the template (ask up --sync: ask sync, then git push origin main), then
+agentstack discover --adopt) so their work is agentstack-aware and included in the handoff.
+Then publishes the template (agentstack up --sync: agentstack sync, then git push origin main), then
 propagates the new .agentstack pointer to every consumer repo.
 
 For each consumer repo:
@@ -12,16 +12,16 @@ For each consumer repo:
     CONSUMER-ACTION, do NOT auto-commit (would skip the actions); report it under
     "need agent (actions)" and leave it for an agent session to reconcile.
   - In-flight session clone(s) (uncommitted changes or ahead of canonical) ->
-    do NOT touch canonical (would non-fast-forward an agent's ask). Instead drop
+    do NOT touch canonical (would non-fast-forward an agent's agentstack sync). Instead drop
     a gitignored .agentstack-bump watch file in every clone; the bump rides
-    along on the agent's next commit and reaches canonical via ask.
+    along on the agent's next commit and reaches canonical via agentstack sync.
 
-After each consumer, runs ask up trim --yes unless autotrim is disabled
-(ASK_PUBLISH_AUTOTRIM=0; legacy ASK_UP_ALL_AUTOTRIM=0 still honored).
+After each consumer, runs agentstack up trim --yes unless autotrim is disabled
+(AGENTSTACK_PUBLISH_AUTOTRIM=0; legacy ASK_PUBLISH_AUTOTRIM=0 still honored).
 
 Usage:
-  ask publish
+  agentstack publish
 
 Help:
-  ask publish help
-  ask help publish
+  agentstack publish help
+  agentstack help publish

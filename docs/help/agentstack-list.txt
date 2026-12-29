@@ -1,11 +1,11 @@
-ask list -- session clones for the canonical repo (pwd)
+agentstack list -- session clones for the canonical repo (pwd)
 
 Run from the canonical local repo. Discovers clones by git origin URL under
 AGENT_SESSION_CLONE_PARENT (not by folder name).
 
 Usage:
-  ask list
+  agentstack list
 
 Help:
-  ask list help
-  ask help list
+  agentstack list help
+  agentstack help list

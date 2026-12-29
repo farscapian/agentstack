@@ -11,7 +11,7 @@ a project CLI. Language: **SHALL** = required; **SHOULD** = strong default.
 
 ## Scope: canonical repos only (SHALL)
 
-This functionality is intended **only** for a human (or the `ask` CLI) operating
+This functionality is intended **only** for a human (or the `agentstack` CLI) operating
 on a **canonical consumer repo**. It is a strict **no-op inside an agent session
 clone/worktree** -- auto-committing there would create commits that fight session
 alignment (canonical always wins; see [workflow.md](workflow.md)). The preamble

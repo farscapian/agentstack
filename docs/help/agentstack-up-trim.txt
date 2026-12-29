@@ -1,14 +1,14 @@
-ask up trim -- consolidate and prune stale agent session clones for a consumer
+agentstack up trim -- consolidate and prune stale agent session clones for a consumer
 
 Usage:
-  ask up trim
-  ask up trim <project>
-  ask up trim --all
-  ask up trim --dry-run
-  ask up trim --yes
-  ask up trim --no-rollover
-  ask up trim --keep-latest N
-  ask up trim --archive-dir <path>
+  agentstack up trim
+  agentstack up trim <project>
+  agentstack up trim --all
+  agentstack up trim --dry-run
+  agentstack up trim --yes
+  agentstack up trim --no-rollover
+  agentstack up trim --keep-latest N
+  agentstack up trim --archive-dir <path>
 
 Options:
   --all               Every configured consumer
@@ -26,5 +26,5 @@ stale clones (verified .tar.gz, then remove source dir). Un-landed clones
 (commits not yet handed off to canonical) are kept for agent cherry-pick.
 
 Help:
-  ask up trim help
-  ask help up trim
+  agentstack up trim help
+  agentstack help up trim

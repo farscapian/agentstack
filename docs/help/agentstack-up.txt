@@ -1,0 +1,36 @@
+agentstack up -- git push origin main from the canonical local repo
+
+Canonical-only: refuses to run from an agent session clone (cd to the
+canonical repo first; 'agentstack up trim' is the exception -- see below). Publishes
+canonical to origin/main. Does NOT local-sync by itself -- pass --sync to also
+run the agentstack sync handoff first (session clone -> canonical).
+
+Usage:
+  agentstack up
+  agentstack up --sync
+  agentstack up --sync -f
+  agentstack up --sync --stashes
+  agentstack up --sync --session-clone=<n>
+
+Subcommands:
+
+  trim                consolidate and prune stale session clones
+
+Options:
+  --sync              Run agentstack sync (handoff) first, then push. Combines both steps.
+  -f, --force         See agentstack sync help. Prefer when handing off from a fresh session.
+                      Requires --sync (configures the handoff step).
+  --stashes           See agentstack sync help. Opt in to canonical stash prompts during handoff.
+                      Requires --sync (configures the handoff step).
+  --session-clone=<n>
+                      See agentstack sync help. Session clone #n wins over canonical.
+                      Requires --sync (configures the handoff step).
+
+Help:
+  agentstack up help
+  agentstack up trim help
+  agentstack help up
+  agentstack help up trim
+
+To publish the template and bump consumer repos, see: agentstack publish
+See also: docs/help/agentstack-up-trim.txt, docs/help/agentstack-publish.txt

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # session-clones.sh -- single source for agent session worktree discovery.
 #
-# All ask commands that need session worktrees MUST call agent_session_clones_list().
-# Same function, same order everywhere (newest commit on main first; ask status #1).
+# All agentstack commands that need session worktrees MUST call agent_session_clones_list().
+# Same function, same order everywhere (newest commit on main first; agentstack status #1).
 # Worktrees are matched by git origin URL under AGENT_SESSION_CLONE_PARENT (any depth
 # up to 6 path segments below each parent; no directory-naming scheme assumed).
 #
-# ask does NOT create worktrees -- grok and claude create their own under
+# agentstack does NOT create worktrees -- grok and claude create their own under
 # ~/.grok/worktrees and ~/.claude/worktrees. A discovered worktree may be a full
 # clone (.git is a directory) or a linked git worktree (.git is a gitfile pointing
 # into <canonical>/.git/worktrees/); both are supported. Consumer .agentstack
 # submodule checkouts (.git -> .git/modules/) are excluded. Make an agent worktree
-# ask-aware with 'ask adopt'; list unrecognized ones with 'ask discover'.
+# agentstack-aware with 'agentstack adopt'; list unrecognized ones with 'agentstack discover'.
 #
 # shellcheck shell=bash
 
@@ -46,7 +46,7 @@ agent_session_under_clone_parent() {
 }
 
 # Absolute git dir for a repo or worktree. For a linked git worktree (.git is a
-# gitfile) this is <canonical>/.git/worktrees/<name>, NOT <path>/.git -- so ask
+# gitfile) this is <canonical>/.git/worktrees/<name>, NOT <path>/.git -- so agentstack
 # markers (agentstack-session-init/-agent) must be read/written here, not under
 # <path>/.git which is a file. Falls back to <path>/.git if git cannot resolve it.
 _agent_session_gitdir() {
@@ -54,7 +54,7 @@ _agent_session_gitdir() {
 }
 
 # True if $1 is a LINKED git worktree (git dir is <canonical>/.git/worktrees/<name>),
-# which shares canonical's config/remotes -- so ask must NOT harden origin or push a
+# which shares canonical's config/remotes -- so agentstack must NOT harden origin or push a
 # local-sync handoff there. False for an independent full clone (its own .git dir).
 _agent_session_is_linked_worktree() {
   case "$(_agent_session_gitdir "$1")" in
@@ -110,7 +110,7 @@ _agent_session_clone_sort_key() {
 # Prints absolute worktree paths, one per line, newest commit on main first. Deduped.
 # Full clones and linked git worktrees; not nested .agentstack submodules.
 # Ties on commit time (e.g. all aligned to the same canonical HEAD) break by newest
-# session, so ask status #1 is the active/most-recent worktree.
+# session, so agentstack status #1 is the active/most-recent worktree.
 agent_session_clones_list() {
   local want="$1" parents base candidate got gitref
   declare -A seen=()

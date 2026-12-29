@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # cli-log.sh -- shared CLI logging helpers for agentstack consumers.
 #
-# Sourced by scripts/lib/ask-aliases.sh and by host-project entry scripts.
+# Sourced by scripts/lib/agentstack-aliases.sh and by host-project entry scripts.
 # See docs/conventions.md (Script output) and docs/cli.md.
 #
 # shellcheck shell=bash
@@ -237,7 +237,7 @@ _as_cli_parse_global_flags_finalize() {
   return 0
 }
 
-# Rebuild global argv flags for nested command calls (e.g. ask sync all -> ask sync).
+# Rebuild global argv flags for nested command calls (e.g. agentstack sync all -> agentstack sync).
 _as_cli_global_argv() {
   local -n _as_cli_glob=$1
   _as_cli_glob=()

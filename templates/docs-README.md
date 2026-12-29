@@ -1,9 +1,9 @@
 # @DISPLAY_NAME@ -- project agent docs
 
-Project-specific agent guidance for @DISPLAY_NAME@ (this is the `docs/` directory). Generic workflow, ask, conventions, and security live in the **.agentstack** submodule:
+Project-specific agent guidance for @DISPLAY_NAME@ (this is the `docs/` directory). Generic workflow, agentstack, conventions, and security live in the **.agentstack** submodule:
 
 - `.agentstack/docs/workflow.md`
-- `.agentstack/docs/ask.md`
+- `.agentstack/docs/agentstack.md`
 - `.agentstack/docs/conventions.md`
 
 ## Session startup

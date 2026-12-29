@@ -1,4 +1,4 @@
-ask drop -- archive session clone(s), or copy generic work upstream
+agentstack drop -- archive session clone(s), or copy generic work upstream
 
 Three modes (disambiguated by argument shape and pwd):
 
@@ -9,7 +9,7 @@ except #1 (newest commit on main). Dirty work from dropped clones rolls into #1.
 Prompts for confirmation when more than one clone would be removed.
 
 Usage:
-  ask drop
+  agentstack drop
 
 Refuses clones with commits not yet handed off to canonical (unlanded); pushing
 canonical to origin is a separate step and does not gate drop.
@@ -17,13 +17,13 @@ Refuses clones with an active grok/claude session (quit the session first).
 
 2) Archive and remove session clone #n (canonical pwd)
 
-Index matches ask list / ask status (# column, newest clone = 1). Archives to a
+Index matches agentstack list / agentstack status (# column, newest clone = 1). Archives to a
 verified .tar.gz first (HARD RULE), then removes the clone directory. Dirty work
 rolls into another session clone when one exists.
 
 Usage:
-  ask drop <n>
-  ask drop <n> --force   # also drop the primary (#1) or your pwd clone
+  agentstack drop <n>
+  agentstack drop <n> --force   # also drop the primary (#1) or your pwd clone
 
 Same refusal rules as mode 1, plus two safety guards:
   - Refuses to remove the primary clone (#1, the 1* active rollover target) or
@@ -39,7 +39,7 @@ or directory that belongs upstream in agentstack into that repo's newest
 session clone -- do not fork it in the consumer.
 
 Usage:
-  ask drop <src> [<dest>]
+  agentstack drop <src> [<dest>]
 
 Arguments:
   <src>               file/dir in this clone that belongs in agentstack
@@ -48,11 +48,11 @@ Arguments:
 
 Stamps Dropit-Id on single-file drops (when missing) and appends to
 .agentstack-dropits in the consumer. Then review + commit in the
-agentstack clone and hand off with ask sync. If <src> was a fork created
+agentstack clone and hand off with agentstack sync. If <src> was a fork created
 here, delete it from this consumer afterward.
 
 Help:
-  ask drop help
-  ask help drop
+  agentstack drop help
+  agentstack help drop
 
-See also: docs/ask.md, workflow.md (Dropit + GUID)
+See also: docs/agentstack.md, workflow.md (Dropit + GUID)

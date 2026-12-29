@@ -12,7 +12,7 @@
 # Usage: install-stop-autocommit-hook.sh [consumer-repo-root]
 #   Defaults to the current git toplevel. Run it from (or point it at) the
 #   consumer repo -- in an agent session, the consumer session clone -- so the
-#   committed .claude/settings.json flows to canonical via ask.
+#   committed .claude/settings.json flows to canonical via agentstack sync.
 #
 # Requires jq. Safe to re-run: a matching Stop hook is not duplicated.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ask-stash-compat-check.sh -- session-clone agent review before moving a canonical stash.
+# agentstack-stash-compat-check.sh -- session-clone agent review before moving a canonical stash.
 #
 # Exit codes:
 #   0  agent advises YES (unique, compatible changes worth applying)
@@ -7,7 +7,7 @@
 #   2  agent unavailable or response unparseable
 #
 # Usage:
-#   ask-stash-compat-check.sh --clone <session-clone> --canonical <canonical> --stash-ref stash@{N}
+#   agentstack-stash-compat-check.sh --clone <session-clone> --canonical <canonical> --stash-ref stash@{N}
 
 set -euo pipefail
 
@@ -19,7 +19,7 @@ err() { printf '[ERR]  %s\n' "$*" >&2; }
 
 usage() {
   cat <<'EOF'
-Usage: ask-stash-compat-check.sh --clone PATH --canonical PATH --stash-ref stash@{N}
+Usage: agentstack-stash-compat-check.sh --clone PATH --canonical PATH --stash-ref stash@{N}
 
 Ask the session-clone agent (Grok or Claude Code) whether a canonical git stash
 should be applied into that clone. Read-only agent invocation.
@@ -54,7 +54,7 @@ git -C "$canonical" stash show "$stash_ref" >/dev/null 2>&1 || {
   exit 2
 }
 
-_askc_resolve_agent_kind() {
+_agentstackc_resolve_agent_kind() {
   local path="$1" marker kind parents base gitdir
   path=$(readlink -f "$path")
 
@@ -93,7 +93,7 @@ _askc_resolve_agent_kind() {
   return 1
 }
 
-_askc_truncate_text() {
+_agentstackc_truncate_text() {
   local text="$1" max="${2:-49152}"
   if [[ "${#text}" -le "$max" ]]; then
     printf '%s' "$text"
@@ -103,7 +103,7 @@ _askc_truncate_text() {
     "${text:0:max}" "${#text}"
 }
 
-_askc_extract_agent_text() {
+_agentstackc_extract_agent_text() {
   local raw="$1"
   if command -v jq >/dev/null 2>&1; then
     local parsed
@@ -120,25 +120,25 @@ _askc_extract_agent_text() {
   printf '%s' "$raw"
 }
 
-_askc_parse_verdict() {
+_agentstackc_parse_verdict() {
   local text="$1"
   local verdict="" reason=""
 
-  if [[ "$text" =~ ASK_STASH_COMPAT:[[:space:]]*(YES|NO) ]]; then
+  if [[ "$text" =~ AGENTSTACK_STASH_COMPAT:[[:space:]]*(YES|NO) ]]; then
     verdict="${BASH_REMATCH[1]}"
-    reason="${text#*ASK_STASH_COMPAT:*}"
+    reason="${text#*AGENTSTACK_STASH_COMPAT:*}"
     reason="${reason#*[Yy][Ee][Ss]}"
     reason="${reason#*[Nn][Oo]}"
     reason="${reason//$'\r'/}"
     reason="${reason#"${reason%%[![:space:]]*}"}"
   elif [[ "$text" =~ ^[[:space:]]*(YES|NO)[[:space:]]*$ ]]; then
     verdict="${BASH_REMATCH[1]}"
-  elif grep -qi '^ASK_STASH_COMPAT:[[:space:]]*YES' <<<"$text"; then
+  elif grep -qi '^AGENTSTACK_STASH_COMPAT:[[:space:]]*YES' <<<"$text"; then
     verdict=YES
-    reason=$(grep -vi '^ASK_STASH_COMPAT:' <<<"$text" || true)
-  elif grep -qi '^ASK_STASH_COMPAT:[[:space:]]*NO' <<<"$text"; then
+    reason=$(grep -vi '^AGENTSTACK_STASH_COMPAT:' <<<"$text" || true)
+  elif grep -qi '^AGENTSTACK_STASH_COMPAT:[[:space:]]*NO' <<<"$text"; then
     verdict=NO
-    reason=$(grep -vi '^ASK_STASH_COMPAT:' <<<"$text" || true)
+    reason=$(grep -vi '^AGENTSTACK_STASH_COMPAT:' <<<"$text" || true)
   fi
 
   [[ -n "$verdict" ]] || return 1
@@ -150,7 +150,7 @@ _askc_parse_verdict() {
   fi
 }
 
-_askc_invoke_grok() {
+_agentstackc_invoke_grok() {
   local prompt="$1" workdir="$2"
   local raw text
 
@@ -167,12 +167,12 @@ _askc_invoke_grok() {
       2>/dev/null
   ) || return 1
 
-  text=$(_askc_extract_agent_text "$raw")
+  text=$(_agentstackc_extract_agent_text "$raw")
   [[ -n "${text// }" ]] || return 1
   printf '%s' "$text"
 }
 
-_askc_invoke_claude() {
+_agentstackc_invoke_claude() {
   local prompt="$1" workdir="$2"
   local raw text cmd=()
 
@@ -184,24 +184,24 @@ _askc_invoke_claude() {
   fi
 
   raw=$("${cmd[@]}" 2>/dev/null) || return 1
-  text=$(_askc_extract_agent_text "$raw")
+  text=$(_agentstackc_extract_agent_text "$raw")
   [[ -n "${text// }" ]] || return 1
   printf '%s' "$text"
 }
 
-_askc_invoke_agent() {
+_agentstackc_invoke_agent() {
   local kind="$1" prompt="$2" workdir="$3"
   case "$kind" in
-    grok) _askc_invoke_grok "$prompt" "$workdir" ;;
-    claude) _askc_invoke_claude "$prompt" "$workdir" ;;
+    grok) _agentstackc_invoke_grok "$prompt" "$workdir" ;;
+    claude) _agentstackc_invoke_claude "$prompt" "$workdir" ;;
     *)
-      _askc_invoke_grok "$prompt" "$workdir" \
-        || _askc_invoke_claude "$prompt" "$workdir"
+      _agentstackc_invoke_grok "$prompt" "$workdir" \
+        || _agentstackc_invoke_claude "$prompt" "$workdir"
       ;;
   esac
 }
 
-agent_kind=$(_askc_resolve_agent_kind "$clone") || {
+agent_kind=$(_agentstackc_resolve_agent_kind "$clone") || {
   err "Cannot resolve session-clone agent (grok/claude not in PATH)"
   exit 2
 }
@@ -213,7 +213,7 @@ stash_patch=$(
     || git -C "$canonical" stash show -p "$stash_ref" 2>/dev/null \
     || true
 )
-stash_patch=$(_askc_truncate_text "$stash_patch")
+stash_patch=$(_agentstackc_truncate_text "$stash_patch")
 
 clone_head=$(git -C "$clone" log -1 --oneline 2>/dev/null || echo "(unknown)")
 clone_log=$(git -C "$clone" log -15 --oneline 2>/dev/null || true)
@@ -230,7 +230,7 @@ Answer NO if:
 You may inspect this repository with read-only git commands and file reads. Do not modify any files.
 
 Reply format (strict):
-Line 1: ASK_STASH_COMPAT: YES   or   ASK_STASH_COMPAT: NO
+Line 1: AGENTSTACK_STASH_COMPAT: YES   or   AGENTSTACK_STASH_COMPAT: NO
 Line 2: blank
 Line 3+: brief reasoning (2-6 sentences)
 
@@ -251,14 +251,14 @@ ${stash_patch}
 EOF
 )
 
-agent_text=$(_askc_invoke_agent "$agent_kind" "$prompt" "$clone") || {
+agent_text=$(_agentstackc_invoke_agent "$agent_kind" "$prompt" "$clone") || {
   err "Session-clone agent (${agent_kind}) failed or returned empty output"
   exit 2
 }
 
 verdict=""
 reason=""
-if ! read -r verdict reason < <(_askc_parse_verdict "$agent_text"); then
+if ! read -r verdict reason < <(_agentstackc_parse_verdict "$agent_text"); then
   err "Session-clone agent (${agent_kind}) returned an unparseable verdict"
   printf '%s\n' "$agent_text" >&2
   exit 2

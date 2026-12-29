@@ -1,0 +1,25 @@
+agentstack info -- plain-language summary for one agent session clone
+
+Pwd-oriented: cd to the canonical repo or a session clone, then run agentstack info with
+the session index from agentstack status (# column, newest = 1).
+
+Prints one or two short paragraphs to stdout (no [INFO] tags): session identity,
+sync position vs canonical and origin/main, and when relevant a summary of
+committed work not yet handed off and/or analysis of uncommitted (dirty) changes.
+
+Below that, a "Session titles" list: every distinct agent-derived title (grok
+session_summary / claude aiTitle) this clone has carried, oldest first, one
+per agent session that touched it. agentstack list only ever shows the latest of
+these (or a human-pinned title from agentstack adopt --title); agentstack info is where the
+full history lives.
+
+Usage:
+  agentstack info <n>
+
+Examples:
+  agentstack status
+  agentstack info 2
+
+Help:
+  agentstack info help
+  agentstack help info

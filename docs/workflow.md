@@ -8,7 +8,7 @@ These rules are non-negotiable for humans and agents working with agentstack.
 
 1. **Never hard-reset canonical toward a session clone.** Canonical is authoritative for
    published history. Session clones align *to* canonical via `init_*_session.sh`, not the
-   reverse. If canonical and a session clone diverge, use `ask` handoff (session clone ->
+   reverse. If canonical and a session clone diverge, use `agentstack sync` handoff (session clone ->
    canonical), never `git reset --hard` on canonical to match a session clone.
 
 2. **All session-clone work SHALL be committed automatically.** `init_*_session.sh` runs
@@ -18,19 +18,19 @@ These rules are non-negotiable for humans and agents working with agentstack.
    commits: the Stop hook" below) runs the same auto-commit after *every* agent turn, so
    work made mid-session is covered too, not just what exists at the one-time align.
 
-3. **Session clones must not lag canonical.** `ask` auto-syncs any clone behind canonical
-   before handoff (no prompt). Canonical must not lag `origin/main`; `ask` warns and prompts
+3. **Session clones must not lag canonical.** `agentstack` auto-syncs any clone behind canonical
+   before handoff (no prompt). Canonical must not lag `origin/main`; `agentstack` warns and prompts
    to ff-only merge `origin/main` if it does.
 
 4. **Session clones SHALL only be removed after archive.** The only permitted way to delete
-   a session-clone directory is via `ask drop` or `ask up trim`, which create a verified
+   a session-clone directory is via `agentstack drop` or `agentstack up trim`, which create a verified
    `.tar.gz` under `AGENTSTACK_CLONE_ARCHIVE_DIR` (or the default archive path) and
    remove the source only after `tar tzf` succeeds. **Never** `rm -rf` a session clone by
    hand, and never delete a clone directory to "sync" or "clean up" canonical. If a clone
-   must go, archive it first through `ask`; if the archive step fails, leave the clone in
+   must go, archive it first through `agentstack drop`; if the archive step fails, leave the clone in
    place.
 
-5. **Never silently drop the last agent session.** When `ask drop` would remove the
+5. **Never silently drop the last agent session.** When `agentstack drop` would remove the
    **last remaining** session clone for a canonical repo, it MUST prompt and proceed only
    on an explicit `y` (even with `--force`). It also refuses to remove the primary clone
    (`#1`/`1*`) or the pwd clone without `--force`, since the active agent session is
@@ -43,17 +43,17 @@ Substitute `<project>` = `PROJECT_NAME`, `<display>` = `DISPLAY_NAME`, and `<can
 | Role | Path |
 |------|------|
 | Canonical local repo (CLI + daily use) | `<canonical>` on branch `main` (`CANONICAL_LOCAL_REPO`; defaults to the repo root) |
-| Agent session worktrees (Grok + Claude) | `~/.grok/worktrees/*`, `~/.claude/worktrees/*` (created by the agents; adopt with `ask adopt`) |
+| Agent session worktrees (Grok + Claude) | `~/.grok/worktrees/*`, `~/.claude/worktrees/*` (created by the agents; adopt with `agentstack adopt`) |
 | Generic agent guidance | `<repo>/docs/` |
 | Project agent guidance | `<repo>/docs/` |
 | CONSUMER-ACTION watermark | `<repo>/.agentstack-action-seen` (tracked; consumer only) |
 | Dropit ledger | `<repo>/.agentstack-dropits` (tracked; consumer only) |
 
-**ask does not create worktrees.** Grok and Claude Code create their own session worktrees under their default roots (`~/.grok/worktrees`, `~/.claude/worktrees`). A worktree may be an independent full clone (`.git` is a directory) or a linked `git worktree` of canonical (`.git` is a gitfile); ask supports both. Make one ask-aware with **`ask adopt <path>`** (writes `.agentstack.env` + aligns it); list unrecognized ones with **`ask discover`**.
+**agentstack does not create worktrees.** Grok and Claude Code create their own session worktrees under their default roots (`~/.grok/worktrees`, `~/.claude/worktrees`). A worktree may be an independent full clone (`.git` is a directory) or a linked `git worktree` of canonical (`.git` is a gitfile); agentstack supports both. Make one agentstack-aware with **`agentstack adopt <path>`** (writes `.agentstack.env` + aligns it); list unrecognized ones with **`agentstack discover`**.
 
-**Matching:** `ask` matches a worktree to its canonical repo by **git origin URL**, searching under `AGENT_SESSION_CLONE_PARENT` (default `~/.claude/worktrees:~/.grok/worktrees`). The folder name carries no meaning -- no directory-naming scheme is assumed.
+**Matching:** `agentstack` matches a worktree to its canonical repo by **git origin URL**, searching under `AGENT_SESSION_CLONE_PARENT` (default `~/.claude/worktrees:~/.grok/worktrees`). The folder name carries no meaning -- no directory-naming scheme is assumed.
 
-**Note:** the old `ass new` command and the unified `~/.ass/worktrees/` location are retired. `ask sync` handoff currently supports full-clone worktrees; linked worktrees are discovered/adopted but their handoff is not yet automated (land their branch into canonical `main` manually).
+**Note:** the old `ass new` command and the unified `~/.ass/worktrees/` location are retired. `agentstack sync` handoff currently supports full-clone worktrees; linked worktrees are discovered/adopted but their handoff is not yet automated (land their branch into canonical `main` manually).
 
 - **Before testing fixes on the canonical local repo:** `git pull origin main` -- stale trees produce confusing output
 - **Handoff between trees:** `origin/main` -- humans push to origin; new sessions align from the canonical local repo
@@ -84,7 +84,7 @@ When you spot a generic improvement while working in a consumer project:
 2. Do **not** apply it in the consumer repo (a local doc symptom of the upstream gap can wait for the corrected tool to flow down and sweep it).
 3. Let the human carry it upstream; it returns through the normal bump, and its commit message tells you what to run (see [Acting on the bump delta](#acting-on-the-bump-delta-mandatory)).
 
-If you have actually produced the generic content (a file or doc), use **`ask drop <src> [<dest>]`** from this consumer clone to copy it into agentstack's latest session clone -- where it can be reviewed, committed, and flow upstream -- instead of forking it here. Upstream `ask drop` runs only from a consumer session clone and never edits the consumer or the agentstack clone's history (see [ask.md](ask.md)).
+If you have actually produced the generic content (a file or doc), use **`agentstack drop <src> [<dest>]`** from this consumer clone to copy it into agentstack's latest session clone -- where it can be reviewed, committed, and flow upstream -- instead of forking it here. Upstream `agentstack drop` runs only from a consumer session clone and never edits the consumer or the agentstack clone's history (see [agentstack.md](agentstack.md)).
 
 #### Dropit + GUID: traceable upstream handoff
 
@@ -96,8 +96,8 @@ Flagging a generic improvement can go further than a verbal note: a consumer-sid
    ```
    Dropit-Id: <session-guid>
    ```
-   (`ask drop` stamps this automatically on single-file drops when missing.)
-2. Record the same session GUID in a **tracked** consumer-side ledger at the consumer repo root -- `.agentstack-dropits` -- one line per outstanding dropit: `<session-guid>  <short description>`. This is the consumer agent's memory that an upstream request is in flight. (`ask drop` appends this line automatically.)
+   (`agentstack drop` stamps this automatically on single-file drops when missing.)
+2. Record the same session GUID in a **tracked** consumer-side ledger at the consumer repo root -- `.agentstack-dropits` -- one line per outstanding dropit: `<session-guid>  <short description>`. This is the consumer agent's memory that an upstream request is in flight. (`agentstack drop` appends this line automatically.)
 
 **When `agentstack` implements the functionality**, the producer commit that lands it SHALL reference the same GUID in its message:
 ```
@@ -120,7 +120,7 @@ Rule of thumb: if the change would help the next project too, it belongs in the 
 
 **Mid-session human intervention:** prefer telling the agent what to change. If you must edit git-tracked files yourself, edit the canonical local repo, push, then align the agent clone.
 
-**Testing agent changes:** project CLI always runs from the canonical local repo. After `ask`, pull there if needed, then test.
+**Testing agent changes:** project CLI always runs from the canonical local repo. After `agentstack sync`, pull there if needed, then test.
 
 ## AI git workflow
 
@@ -130,7 +130,7 @@ Authorized workflow for agent sessions. Two steps: **session align** at start, *
 
 Align the session clone with the canonical local repo. Run once per session (or after the human edits the canonical local repo and pushes).
 
-**Idempotency / re-running.** The init scripts are convergent -- re-running lands the clone in the same aligned state. When the clone is clean and does not diverge from canonical, align is a plain **fast-forward** (`git merge --ff-only local-sync/main`) that destroys nothing. It falls back to a **hard reset** (`git reset --hard local-sync/main` + `git clean -fd`) only when there is work to discard, and that reset **discards uncommitted work and untracked files** (gitignored files such as `.agentstack-bump` survive). It can also discard **committed-but-unlanded work** -- commits made in the clone that are ahead of `local-sync/main` but not yet landed on canonical -- because the reset moves HEAD back to canonical's tip (dropped commits are recoverable only via reflog). The scripts guard both hazards on re-run: they detect a dirty working tree **and** commits ahead of `local-sync/main`, and before discarding either they prompt interactively (showing the ahead commits) or, when non-interactive (`-y` / no tty, e.g. the SessionStart hook), **refuse and exit non-zero** rather than destroy work. A fresh first-run clone is clean and not ahead, so it fast-forwards silently. The safe ordering is therefore: **commit in the clone -> land it (`ask sync`) -> only then re-adopt/align.** To merely pick up a pending bump in an active session, do **not** re-run init -- apply the watch file directly (see [The .agentstack-bump watch file](#the-agentstack-bump-watch-file)).
+**Idempotency / re-running.** The init scripts are convergent -- re-running lands the clone in the same aligned state. When the clone is clean and does not diverge from canonical, align is a plain **fast-forward** (`git merge --ff-only local-sync/main`) that destroys nothing. It falls back to a **hard reset** (`git reset --hard local-sync/main` + `git clean -fd`) only when there is work to discard, and that reset **discards uncommitted work and untracked files** (gitignored files such as `.agentstack-bump` survive). It can also discard **committed-but-unlanded work** -- commits made in the clone that are ahead of `local-sync/main` but not yet landed on canonical -- because the reset moves HEAD back to canonical's tip (dropped commits are recoverable only via reflog). The scripts guard both hazards on re-run: they detect a dirty working tree **and** commits ahead of `local-sync/main`, and before discarding either they prompt interactively (showing the ahead commits) or, when non-interactive (`-y` / no tty, e.g. the SessionStart hook), **refuse and exit non-zero** rather than destroy work. A fresh first-run clone is clean and not ahead, so it fast-forwards silently. The safe ordering is therefore: **commit in the clone -> land it (`agentstack sync`) -> only then re-adopt/align.** To merely pick up a pending bump in an active session, do **not** re-run init -- apply the watch file directly (see [The .agentstack-bump watch file](#the-agentstack-bump-watch-file)).
 
 **Grok/Cursor:** host `scripts/init_grok_session.sh` (wraps `docs/scripts/init_grok_session.sh`).
 
@@ -161,15 +161,15 @@ git submodule update --init --recursive
 
 # Harden origin to fetch-only -- agents hand off via local-sync and never push to
 # origin. Disabling the push URL makes that structural; the fetch URL stays intact
-# so ask still matches this clone to the canonical local repo by origin URL.
+# so agentstack still matches this clone to the canonical local repo by origin URL.
 git remote set-url --push origin DISABLED
 ```
 
-Session clones have a fetch-only `origin`: `git remote get-url origin` still returns the canonical origin URL (so `ask` can match the clone), but `git push origin ...` fails with `DISABLED`. Handoff is always local-sync (`ask`) from the clone; the push to `origin` happens only from the canonical local repo (`ask up`). The init scripts apply this automatically.
+Session clones have a fetch-only `origin`: `git remote get-url origin` still returns the canonical origin URL (so `agentstack` can match the clone), but `git push origin ...` fails with `DISABLED`. Handoff is always local-sync (`agentstack sync`) from the clone; the push to `origin` happens only from the canonical local repo (`agentstack up`). The init scripts apply this automatically.
 
 #### Re-align before committing (mandatory)
 
-The align above runs at session start, but the canonical local repo can advance afterward (a human edit, another session's `ask`). Stacking new commits on a stale base is what turns a later `ask` into a rejected non-fast-forward. So **before you add any commit in the session clone, fast-forward it to canonical:**
+The align above runs at session start, but the canonical local repo can advance afterward (a human edit, another session's `agentstack sync`). Stacking new commits on a stale base is what turns a later `agentstack sync` into a rejected non-fast-forward. So **before you add any commit in the session clone, fast-forward it to canonical:**
 
 ```bash
 # From the session clone, before you start committing:
@@ -182,15 +182,15 @@ If `--ff-only` fails, the clone and canonical have **diverged** (the clone holds
 #### Never amend a commit already handed off (canonical wins)
 
 **Canonical is authoritative for published history (HARD RULE 1).** Once a commit
-has been landed to canonical via `ask`, do **not** `git commit --amend` / rebase /
+has been landed to canonical via `agentstack sync`, do **not** `git commit --amend` / rebase /
 reword it in the session clone -- that rewrites published history and makes the
 clone a *sibling* of canonical, not a descendant.
 
-- A pure reword (message-only amend, same tree) is harmless but pointless: `ask sync`
+- A pure reword (message-only amend, same tree) is harmless but pointless: `agentstack sync`
   rebases the clone onto canonical, sees the patch is already applied, and **drops
   the reworded commit** -- the clone realigns to canonical and canonical's original
   message stays. You cannot change a published commit's message via handoff.
-- An amend that **adds/changes content** conflicts on rebase. `ask sync` aborts
+- An amend that **adds/changes content** conflicts on rebase. `agentstack sync` aborts
   (leaving the clone clean, commits intact) because canonical wins. Re-apply only
   your **net-new** changes as a fresh commit on top of canonical:
   ```bash
@@ -203,22 +203,22 @@ never rewrite the synced one.
 
 Exception: when the human asks for unpublished history to be rewritten (e.g. a
 squash), do it in the session clone and have the human run
-`ask sync --session-clone=<n>`, which makes the clone win (see [ask.md](ask.md)).
-Plain `ask sync` would restore the old commits.
+`agentstack sync --session-clone=<n>`, which makes the clone win (see [agentstack.md](agentstack.md)).
+Plain `agentstack sync` would restore the old commits.
 
 ### 2. local-sync (when human asks)
 
 Perform local-sync from the session clone to the canonical local repo. The human reviews and pushes to origin. **Agents never push to origin.**
 
-**Human command:** `ask` (or `ask <project>`) -- see [ask.md](ask.md).
+**Human command:** `agentstack sync` (from the canonical local repo) -- see [agentstack.md](agentstack.md).
 
 ```bash
-ask <project>
+agentstack sync
 ```
 
 The canonical local repo should have `receive.denyCurrentBranch = updateInstead` so local-sync updates its working tree.
 
-**Human after local-sync:** review in the canonical local repo, then `git push origin main` (or `ask up`).
+**Human after local-sync:** review in the canonical local repo, then `git push origin main` (or `agentstack up`).
 
 **Humans editing the canonical local repo directly:** `git push origin main` from there, then align any active agent clone.
 
@@ -226,13 +226,13 @@ The canonical local repo should have `receive.denyCurrentBranch = updateInstead`
 
 Do **not** disrupt long-running project CLI commands the human started on the canonical local repo (flash, build, provision, compile, etc.).
 
-#### Before ask / local-sync
+#### Before local-sync
 
 Local-sync **if and only if** no blocking process is running. Each project may define `ACTIVE_GUARD_PGREP` in `.agentstack.env`:
 
 ```bash
 # Example: consumer_repo
-pgrep -af 'consumer_repo (build|flash)' || echo "safe to ask"
+pgrep -af 'consumer_repo (build|flash)' || echo "safe to sync"
 ```
 
 If anything matches: commit in the session clone, tell the human local-sync is pending, and wait.
@@ -245,7 +245,7 @@ Never compete with the human for the same hardware (USB serial, SD card, block d
 
 ### 4. The `.agentstack-bump` watch file
 
-When the human runs `ask publish` (see [ask.md](ask.md)) and a consumer has an in-flight session clone, `ask publish` cannot auto-commit the `.agentstack` submodule bump in that consumer's canonical repo -- doing so would turn the clone's next `ask` into a non-fast-forward. Instead it drops a watch file at the **root of every session clone** for that consumer:
+When the human runs `agentstack publish` (see [agentstack.md](agentstack.md)) and a consumer has an in-flight session clone, `agentstack publish` cannot auto-commit the `.agentstack` submodule bump in that consumer's canonical repo -- doing so would turn the clone's next `agentstack sync` into a non-fast-forward. Instead it drops a watch file at the **root of every session clone** for that consumer:
 
 ```
 .agentstack-bump
@@ -284,19 +284,19 @@ git commit                          # or include in the commit you were making
 rm .agentstack-bump
 ```
 
-The bump (and your reconciliation) then reaches the canonical local repo through your normal `ask` -- a fast-forward, no divergence. Other clones of the same consumer find the canonical already current on their next session align and simply clear their own flag (the submodule update is a no-op). The init scripts also print a reminder at session align if the flag is present.
+The bump (and your reconciliation) then reaches the canonical local repo through your normal `agentstack sync` -- a fast-forward, no divergence. Other clones of the same consumer find the canonical already current on their next session align and simply clear their own flag (the submodule update is a no-op). The init scripts also print a reminder at session align if the flag is present.
 
 **Reminder (pre-commit hook), not a blocker.** The init scripts install a pre-commit hook in the session clone (under `.git/agentstack-hooks/`, with `core.hooksPath` pointed at it) that **prints a reminder while `.agentstack-bump` is present but never blocks the commit** -- a pending bump must not stand between a consumer and its own work. The bump is handled *eventually*: you reconcile it and drop the flag on this commit or a later one, whichever is convenient, and the reminder keeps surfacing until you do. The hook then chains to the repo's tracked `.githooks/pre-commit`, so shellcheck and any other checks still run. It lives under `.git/` so it survives `reset --hard` + `git clean -fd`.
 
 The hook is installed by `scripts/install-precommit-guard.sh`, which **both** the init scripts **and** `install-githooks.sh` call. So running either installs the same hook -- they cannot diverge, and re-running `install-githooks.sh` re-asserts it rather than dropping it. Agents do not need to remember to re-run anything.
 
-Do not edit the watch file or add it to a tracked `.gitignore`; it is managed by `ask publish` and removed by you when you apply the bump.
+Do not edit the watch file or add it to a tracked `.gitignore`; it is managed by `agentstack publish` and removed by you when you apply the bump.
 
 #### Acting on the bump delta (mandatory)
 
 Step 2 of the obligation above has you read every producer commit in `$OLD..$NEW`. Beyond inferring host reconciliation, watch for **explicit** instructions: a producer commit may carry a `CONSUMER-ACTION:` line naming a required follow-up (re-run a tool, regenerate a file) that you must perform verbatim.
 
-**The delta is usually more than one commit** -- the human may run `ask up` several times upstream before this consumer updates -- so walk the commits oldest-first and honor *each* one's `CONSUMER-ACTION`. An action published three `ask up`s ago still sits in its own older commit and is still your obligation; it is not always in the newest commit.
+**The delta is usually more than one commit** -- the human may run `agentstack up` several times upstream before this consumer updates -- so walk the commits oldest-first and honor *each* one's `CONSUMER-ACTION`. An action published three `agentstack up`s ago still sits in its own older commit and is still your obligation; it is not always in the newest commit.
 
 ```bash
 git -C .agentstack log --reverse --format='%H%n%B%n----' "$OLD..$NEW"  # full messages, oldest first
@@ -337,20 +337,20 @@ CONSUMER-ACTION: run scripts/ascii-only-sanitize.py from the repo root and
 commit any resulting doc fixups alongside the submodule bump.
 ```
 
-**Put the line in the same commit that introduces the change -- not in a later "summary" commit.** A consumer may not update its submodule until several `ask up`s later, and it reads every commit in the delta oldest-first; an action only reaches it if it rides the commit that actually made the change. One commit, one self-contained action. If a single commit needs multiple steps, list multiple `CONSUMER-ACTION:` lines in it.
+**Put the line in the same commit that introduces the change -- not in a later "summary" commit.** A consumer may not update its submodule until several `agentstack up`s later, and it reads every commit in the delta oldest-first; an action only reaches it if it rides the commit that actually made the change. One commit, one self-contained action. If a single commit needs multiple steps, list multiple `CONSUMER-ACTION:` lines in it.
 
-Keep each line specific (exact command, exact follow-up). If a template change is self-contained and needs nothing downstream, no line is needed -- absence of a `CONSUMER-ACTION:` line means "bump and go" for that commit. Right before a `ask`/`ask up` that publishes such a change, confirm the action line rode the correct commit (the one carrying the change), since that is the commit consumers will read it from.
+Keep each line specific (exact command, exact follow-up). If a template change is self-contained and needs nothing downstream, no line is needed -- absence of a `CONSUMER-ACTION:` line means "bump and go" for that commit. Right before an `agentstack sync`/`agentstack up` that publishes such a change, confirm the action line rode the correct commit (the one carrying the change), since that is the commit consumers will read it from.
 
-#### ask publish is action-aware; init backstops it
+#### agentstack publish is action-aware; init backstops it
 
-`ask publish` propagates a bump to each consumer by one of two paths, and **neither blind-bumps past a `CONSUMER-ACTION`**:
+`agentstack publish` propagates a bump to each consumer by one of two paths, and **neither blind-bumps past a `CONSUMER-ACTION`**:
 
 - **In-flight session clone** -> drops the `.agentstack-bump` watch file; the agent reads the delta and reconciles (per the obligation above).
-- **No in-flight clone** -> `ask publish` reads the delta (`OLD..NEW`) it would adopt:
+- **No in-flight clone** -> `agentstack publish` reads the delta (`OLD..NEW`) it would adopt:
   - **action-free delta** -> safe to auto-commit the bump in the consumer canonical and push (the fast path).
-  - **delta carries any `CONSUMER-ACTION:`** -> `ask publish` does **not** auto-commit. It restores the submodule to its committed SHA and reports the consumer under "need agent (actions)". The bump waits until an agent session reconciles it; auto-committing would silently skip the actions.
+  - **delta carries any `CONSUMER-ACTION:`** -> `agentstack publish` does **not** auto-commit. It restores the submodule to its committed SHA and reports the consumer under "need agent (actions)". The bump waits until an agent session reconciles it; auto-committing would silently skip the actions.
 
-**Init backstop (surfaces action-bearing deferrals).** Independently of any watch file, `init_*_session.sh` checks at align time whether the `.agentstack` submodule is behind its remote (`agentstack_pending_reconcile`). If so it prints the pending `OLD..NEW` range and the read-and-reconcile commands. When that pending delta **carries a `CONSUMER-ACTION:`** (`agentstack_range_has_consumer_action`), the backstop **drops the `.agentstack-bump` watch file into this clone**, so the pre-commit reminder keeps resurfacing on every commit until the agent reconciles and removes it -- the same persistent flag an in-flight clone gets, now extended to the no-in-flight case where `ask publish` had no clone to flag at publish time. An action-free behind-remote delta stays a soft warning (no flag), since it needs no host action. The flag never blocks a commit; it keeps a deferred action-bearing bump from disappearing silently, so the consumer performs every `CONSUMER-ACTION` in the delta eventually rather than never.
+**Init backstop (surfaces action-bearing deferrals).** Independently of any watch file, `init_*_session.sh` checks at align time whether the `.agentstack` submodule is behind its remote (`agentstack_pending_reconcile`). If so it prints the pending `OLD..NEW` range and the read-and-reconcile commands. When that pending delta **carries a `CONSUMER-ACTION:`** (`agentstack_range_has_consumer_action`), the backstop **drops the `.agentstack-bump` watch file into this clone**, so the pre-commit reminder keeps resurfacing on every commit until the agent reconciles and removes it -- the same persistent flag an in-flight clone gets, now extended to the no-in-flight case where `agentstack publish` had no clone to flag at publish time. An action-free behind-remote delta stays a soft warning (no flag), since it needs no host action. The flag never blocks a commit; it keeps a deferred action-bearing bump from disappearing silently, so the consumer performs every `CONSUMER-ACTION` in the delta eventually rather than never.
 
 #### Remediating a stale consumer (one-time)
 
@@ -392,8 +392,8 @@ Generic rules:
 **Start any agent session (Grok or Claude) -- PROVISION FIRST**
 
 An agent's very first action, before any edit, is to provision its own session
-clone and work there -- never in canonical. ask does not create worktrees; you
-create one, then `ask adopt` makes it ask-aware and aligns it. Two supported
+clone and work there -- never in canonical. agentstack does not create worktrees; you
+create one, then `agentstack adopt` makes it agentstack-aware and aligns it. Two supported
 worktree kinds, spelled out so nothing has to be discovered:
 
 *Native worktree (recommended when your agent has the feature)* -- shares
@@ -405,13 +405,13 @@ grok --worktree                        # -> ~/.grok/worktrees/<name>
 #   or use Claude Code's worktree feature -> ~/.claude/worktrees/<name>
 
 # 2. Adopt + align (writes .agentstack.env, runs init_*_session.sh):
-ask adopt ~/.claude/worktrees/<name>   # add --grok/--claude to force the agent
-#   or, from <canonical>: ask discover --adopt   (adopts every new worktree)
+agentstack adopt ~/.claude/worktrees/<name>   # add --grok/--claude to force the agent
+#   or, from <canonical>: agentstack discover --adopt   (adopts every new worktree)
 ```
 
 *Full clone of the canonical local path* (e.g. a template-repo session where the
 native feature is not available). Its origin points at the local path; pass
-`--canonical` and `ask adopt` normalizes the origin to the shared URL for you --
+`--canonical` and `agentstack adopt` normalizes the origin to the shared URL for you --
 you do NOT need to `git remote set-url` by hand:
 
 ```bash
@@ -419,7 +419,7 @@ you do NOT need to `git remote set-url` by hand:
 git clone <canonical> ~/.claude/worktrees/$(date +%s)   # <canonical> = CANONICAL_LOCAL_REPO
 
 # 2. Adopt + align, naming canonical explicitly:
-ask adopt --claude --canonical <canonical> ~/.claude/worktrees/<name>
+agentstack adopt --claude --canonical <canonical> ~/.claude/worktrees/<name>
 ```
 
 Then, in every case:
@@ -432,8 +432,8 @@ git fetch local-sync main && git merge --ff-only local-sync/main
 ```
 
 `AGENT_SESSION_CLONE_PARENT` (colon-separated search roots) defaults to
-`~/.claude/worktrees:~/.grok/worktrees` for discovery. `ask adopt` provisions an
-agent-created worktree, `ask discover` lists them. Note: `ask sync` handoff is
+`~/.claude/worktrees:~/.grok/worktrees` for discovery. `agentstack adopt` provisions an
+agent-created worktree, `agentstack discover` lists them. Note: `agentstack sync` handoff is
 automated for full-clone worktrees; a native linked worktree is adopted the same
 way, but land its branch into canonical `main` manually for now.
 
@@ -475,7 +475,7 @@ refused; every later session starts with access. Install it into a consumer's `.
 [`scripts/install-session-start-hook.sh`](../scripts/install-session-start-hook.sh)
 (idempotent; merges, never clobbers existing settings; requires `jq`). Run it from
 the consumer **session clone** so the committed `.claude/settings.json` flows to
-canonical via `ask`. Review or disable the hook anytime from the `/hooks` menu.
+canonical via `agentstack sync`. Review or disable the hook anytime from the `/hooks` menu.
 
 The hook drives init non-interactively (`init_*_session.sh --non-interactive`),
 which **refuses to run on canonical and refuses to discard a dirty clone** rather
@@ -512,7 +512,7 @@ The hook is safe and idempotent:
 
 - **Inside a session clone** -> commits any dirty work via
   `auto-commit-session-work.sh`, same commit-message convention as align-time
-  auto-commit (`ask: auto-commit session work <timestamp>`).
+  auto-commit (`agentstack: auto-commit session work <timestamp>`).
 - **In the canonical repo, or any repo outside a session clone** -> does
   nothing (`agent_session_under_clone_parent` in `lib/session-clones.sh` tells
   a session clone apart from canonical by path, the only thing that
@@ -525,7 +525,7 @@ Install it into a consumer's `.claude/settings.json` with
 [`scripts/install-stop-autocommit-hook.sh`](../scripts/install-stop-autocommit-hook.sh)
 (idempotent; merges, never clobbers existing settings; requires `jq`). Run it
 from the consumer **session clone** so the committed `.claude/settings.json`
-flows to canonical via `ask`. Review or disable the hook anytime from the
+flows to canonical via `agentstack sync`. Review or disable the hook anytime from the
 `/hooks` menu.
 
 **New consumers get this wired automatically**: `scripts/add-to-project.sh`
@@ -555,8 +555,8 @@ commit mid-session work by hand (or re-run align) until an equivalent exists.
 - When the human runs CLI on the canonical local repo, watch logs per project docs
 
 **After agent work**
-- Human: `ask` (never `git push origin` from agents)
-- Human reviews in the canonical local repo, then `git push origin main` or `ask up`
+- Human: `agentstack sync` (never `git push origin` from agents)
+- Human reviews in the canonical local repo, then `git push origin main` or `agentstack up`
 
 **Human-only work**
 - Edit, commit, push from the canonical local repo only
@@ -566,17 +566,17 @@ commit mid-session work by hand (or re-run align) until an equivalent exists.
 
 ### Configuration
 
-`AGENT_SESSION_CLONE_PARENT` is the colon-separated list of directories `ask` searches for session worktrees (by git origin URL). It is read from `.agentstack.env` by the init scripts and from the environment (after `source ~/.bashrc`) by `ask` / `ask up trim`. Default: `~/.claude/worktrees:~/.grok/worktrees`.
+`AGENT_SESSION_CLONE_PARENT` is the colon-separated list of directories `agentstack` searches for session worktrees (by git origin URL). It is read from `.agentstack.env` by the init scripts and from the environment (after `source ~/.bashrc`) by `agentstack` / `agentstack up trim`. Default: `~/.claude/worktrees:~/.grok/worktrees`.
 
-**ask does not create worktrees.** Grok/Claude create them under their own roots; `ask adopt <path>` writes `.agentstack.env` and aligns an agent-created worktree, and the init scripts do the alignment. `ask discover` lists agent worktrees for the repo and their adopt status.
+**agentstack does not create worktrees.** Grok/Claude create them under their own roots; `agentstack adopt <path>` writes `.agentstack.env` and aligns an agent-created worktree, and the init scripts do the alignment. `agentstack discover` lists agent worktrees for the repo and their adopt status.
 
 ### Removing session clones (archive first)
 
 Session-clone directories are **archived, not deleted outright**. Use:
 
-- `ask drop` -- archive every session clone except #1 (collapse into one; run from canonical)
-- `ask drop <n>` -- archive one clone by index from `ask list` / `ask status`
-- `ask up trim` -- batch consolidate + archive stale clones (typical; run from canonical)
+- `agentstack drop` -- archive every session clone except #1 (collapse into one; run from canonical)
+- `agentstack drop <n>` -- archive one clone by index from `agentstack list` / `agentstack status`
+- `agentstack up trim` -- batch consolidate + archive stale clones (typical; run from canonical)
 
 Both call the same archive path: tarball under `AGENTSTACK_CLONE_ARCHIVE_DIR` (default
 `~/.agentstack/archives/<project>/agent_clones/`), verify the archive, then remove the
@@ -586,18 +586,18 @@ the clone directory itself.
 
 **Never** delete a session-clone folder to fix canonical/session drift, and never remove a
 clone while a Grok/Claude session is still open on that path -- restart or close the session
-first, then `ask drop` or `ask up trim`.
+first, then `agentstack drop` or `agentstack up trim`.
 
 ### Listing clones
 
 From the **canonical** repo:
 
 ```bash
-ask list
+agentstack list
 ```
 
-`ask` discovers clones by origin URL, not folder name. For ahead/behind vs GitHub, use
-`ask status`.
+`agentstack` discovers clones by origin URL, not folder name. For ahead/behind vs GitHub, use
+`agentstack status`.
 
 Or list the agent worktree roots directly:
 
@@ -607,7 +607,7 @@ ls -la "${HOME}/.claude/worktrees/" "${HOME}/.grok/worktrees/"
 
 ### Adopt an agent-created worktree
 
-ask does not create worktrees -- let the agent create one its own way, then adopt it:
+agentstack does not create worktrees -- let the agent create one its own way, then adopt it:
 
 ```bash
 # 1. Create the worktree the agent's own way, e.g.:
@@ -615,16 +615,16 @@ grok --worktree            # -> ~/.grok/worktrees/<name>
 # or use Claude Code's worktree feature -> ~/.claude/worktrees/<name>
 
 # 2. From <canonical>, discover + adopt (writes .agentstack.env, runs init):
-ask discover --adopt
+agentstack discover --adopt
 #    or adopt a specific path (force the agent with --grok/--claude if needed):
-ask adopt ~/.claude/worktrees/<name>
+agentstack adopt ~/.claude/worktrees/<name>
 
 # 3. Work in that worktree with the agent (grok / claude).
 ```
 
 Both worktree kinds are supported: an independent full clone (`.git` is a
 directory) and a linked `git worktree` of canonical (`.git` is a gitfile). Note
-that `ask sync` handoff currently automates only full-clone worktrees; a linked
+that `agentstack sync` handoff currently automates only full-clone worktrees; a linked
 worktree is discovered/adopted, but land its branch into canonical `main`
 manually for now (it shares canonical's object store, so no push handoff applies).
 
@@ -640,7 +640,7 @@ Pre-commit runs `shellcheck -x -S error` on staged `.sh` files. See [code-qualit
 
 ## Git and commit policy
 
-**Agent default:** commit when a task is complete. Human runs `ask sync` when ready; `ask sync` may refuse while CLI is running. Never push to origin.
+**Agent default:** commit when a task is complete. Human runs `agentstack sync` when ready; `agentstack sync` may refuse while CLI is running. Never push to origin.
 
 **Correctness bar:** real hardware / integration testing remains the human's validation standard. Note untested areas in commit messages when relevant.
 
@@ -651,8 +651,8 @@ Pre-commit runs `shellcheck -x -S error` on staged `.sh` files. See [code-qualit
 **Agent (session clone)**
 1. Make changes in session clone (never the canonical local repo)
 2. `git add` and commit
-3. Human: `ask`
-4. Human reviews the canonical local repo, then `git push origin main` or `ask up`
+3. Human: `agentstack sync`
+4. Human reviews the canonical local repo, then `git push origin main` or `agentstack up`
 
 **Human (canonical local repo)**
 1. Edit there, commit, `git push origin main`

@@ -28,8 +28,8 @@ DISPLAY_NAME="${DISPLAY_NAME:-$PROJECT_NAME}"
 ORIGIN_URL="$(git -C "$HOST_ROOT" remote get-url origin 2>/dev/null || true)"
 CANONICAL_LOCAL_REPO="${HOST_ROOT}"
 
-# ask only ever pushes over SSH (see docs/submodule-integration.md); an HTTPS
-# origin hangs ask up / ask publish on an interactive credential prompt (and
+# agentstack only ever pushes over SSH (see docs/submodule-integration.md); an HTTPS
+# origin hangs agentstack up / agentstack publish on an interactive credential prompt (and
 # GitHub no longer accepts a plain password there anyway -- only a PAT).
 # Catch it here, before it gets baked into .agentstack.env and CLAUDE.md.
 case "$ORIGIN_URL" in
@@ -67,7 +67,7 @@ DISPLAY_NAME=${DISPLAY_NAME}
 CANONICAL_LOCAL_REPO=${CANONICAL_LOCAL_REPO}
 ORIGIN_URL=${ORIGIN_URL}
 
-# Optional: pgrep pattern while CLI is running (blocks ask sync)
+# Optional: pgrep pattern while CLI is running (blocks agentstack sync)
 # ACTIVE_GUARD_PGREP='consumer_repo (build|flash)'
 EOF
   ok "Created .agentstack.env"

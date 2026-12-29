@@ -2,7 +2,7 @@
 
 Requirements for any repo that consumes agentstack **and** ships a shell CLI
 (`consumer_repo`). They are derived from the reference consumer_repo CLI and
-from `ask` itself. The terminal help-file *layout*
+from `agentstack` itself. The terminal help-file *layout*
 lives in [cli-help.md](cli-help.md); this file covers the CLI's **structure,
 output, flags, and behavior**. Load both when building or extending a project CLI.
 
@@ -62,7 +62,7 @@ requirements a conforming CLI SHALL meet:
   identically.
 - Standard global set: `-v/--verbose` and `-q/--quiet` (mutually exclusive),
   `--timestamp`, `--dry-run`, `--json`, and log flags (`--create-log` /
-  `--log-id`, or a `LOG_TO_FILE` env toggle as `ask` uses).
+  `--log-id`, or a `LOG_TO_FILE` env toggle as `agentstack` uses).
 
 ## 5. Exit codes and actionable errors (SHALL)
 
@@ -104,7 +104,7 @@ requirements a conforming CLI SHALL meet:
 ## 10. Session logging (SHOULD)
 
 - Long-running CLIs SHOULD support teeing console output to a per-command log
-  (`--create-log` / `--log-id`, or `LOG_TO_FILE=1` like `ask`), implying
+  (`--create-log` / `--log-id`, or `LOG_TO_FILE=1` like `agentstack`), implying
   `--timestamp`. Logs stay ASCII-clean (color auto-disabled when tee'd).
 
 ## 11. Introspection: list and stop running work (SHOULD)
@@ -144,7 +144,7 @@ the commit introducing this file.)
 
 - **consumer_repo** -- `consumer_repo.sh` (entrypoint, `main()` dispatch, message
   helpers, global-argv parser) and `docs/help/*.txt` (help catalog).
-- **ask** -- `scripts/ask.sh` + `scripts/lib/ask-aliases.sh` follow the
+- **agentstack** -- `scripts/agentstack.sh` + `scripts/lib/agentstack-aliases.sh` follow the
   help-file half and the `LOG_TO_FILE` logging pattern.
 
 See also: [cli-help.md](cli-help.md) (help-file layout), [conventions.md](conventions.md)

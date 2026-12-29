@@ -1,4 +1,4 @@
-ask sync -- local-sync handoff (session clone -> canonical)
+agentstack sync -- local-sync handoff (session clone -> canonical)
 
 Canonical-only: refuses to run from an agent session clone (cd to the
 canonical repo first). Auto-syncs session clones behind canonical (before and
@@ -7,30 +7,30 @@ farthest ahead of canonical, and pushes to local-sync. Exits cleanly when
 nothing is ahead of canonical.
 
 Usage:
-  ask sync
-  ask sync -f
-  ask sync --stashes
-  ask sync --session-clone=<n>
+  agentstack sync
+  agentstack sync -f
+  agentstack sync --stashes
+  agentstack sync --session-clone=<n>
 
 Subcommands:
 
   all                 align every session clone behind canonical
 
 Options:
-  -f, --force         Ignore session clones initialized before the last ask;
+  -f, --force         Ignore session clones initialized before the last agentstack sync;
                       among the rest, pick farthest ahead of canonical (tie:
                       newest commit on main).
   --stashes           Opt in to canonical stash prompts during handoff.
   --session-clone=<n>
-                      Session clone #n (see ask list) wins over canonical:
+                      Session clone #n (see agentstack list) wins over canonical:
                       unpublished canonical commits that the clone lacks are
                       removed from main. Shows what changes and asks first.
                       Not with -f or --stashes.
 
 Help:
-  ask sync help
-  ask sync all help
-  ask help sync
-  ask help sync all
+  agentstack sync help
+  agentstack sync all help
+  agentstack help sync
+  agentstack help sync all
 
-See also: docs/help/ask-sync-all.txt, docs/ask.md
+See also: docs/help/agentstack-sync-all.txt, docs/agentstack.md

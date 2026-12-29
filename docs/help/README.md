@@ -1,32 +1,32 @@
-# ask command help files
+# agentstack command help files
 
-Terminal help for the `ask` CLI. Each `.txt` file is shown by `ask <topic> help`
-(or `ask help <topic>`). Edit these files to change what users see in the shell.
+Terminal help for the `agentstack` CLI. Each `.txt` file is shown by `agentstack <topic> help`
+(or `agentstack help <topic>`). Edit these files to change what users see in the shell.
 
 Structure and naming rules: [docs/cli-help.md](../cli-help.md).
 
 ## Files
 
-- **ask.txt** -- main menu (direct subcommands only)
-- **ask-sync.txt** -- local-sync handoff
-- **ask-sync-all.txt** -- align all session clones behind canonical
-- **ask-adopt.txt** -- make an agent-created worktree ask-aware
-- **ask-discover.txt** -- list agent worktrees + adopt status
-- **ask-list.txt** -- list session worktrees
-- **ask-status.txt** -- ahead/behind report
-- **ask-info.txt** -- plain-language session summary by index
-- **ask-drop.txt** -- collapse to one clone, archive by index, or copy work upstream
-- **ask-up.txt** -- handoff + push origin main
-- **ask-up-trim.txt** -- consolidate and prune stale clones
-- **ask-publish.txt** -- publish agentstack and bump .agentstack in consumers
+- **agentstack.txt** -- main menu (direct subcommands only)
+- **agentstack-sync.txt** -- local-sync handoff
+- **agentstack-sync-all.txt** -- align all session clones behind canonical
+- **agentstack-adopt.txt** -- make an agent-created worktree agentstack-aware
+- **agentstack-discover.txt** -- list agent worktrees + adopt status
+- **agentstack-list.txt** -- list session worktrees
+- **agentstack-status.txt** -- ahead/behind report
+- **agentstack-info.txt** -- plain-language session summary by index
+- **agentstack-drop.txt** -- collapse to one clone, archive by index, or copy work upstream
+- **agentstack-up.txt** -- handoff + push origin main
+- **agentstack-up-trim.txt** -- consolidate and prune stale clones
+- **agentstack-publish.txt** -- publish agentstack and bump .agentstack in consumers
 
 ## Usage
 
 ```bash
-ask help
-ask sync help
-ask help up trim
-cat docs/help/ask-sync.txt
+agentstack help
+agentstack sync help
+agentstack help up trim
+cat docs/help/agentstack-sync.txt
 ```
 
-Workflow and policy (not duplicated here): [docs/ask.md](../ask.md).
+Workflow and policy (not duplicated here): [docs/agentstack.md](../agentstack.md).

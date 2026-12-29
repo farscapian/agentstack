@@ -34,7 +34,7 @@ if [[ -z "$(git status --porcelain 2>/dev/null)" ]]; then
   exit 0
 fi
 
-msg="ask: auto-commit session work $(date -Is 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S')"
+msg="agentstack: auto-commit session work $(date -Is 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S')"
 git add -A
 if git commit -m "$msg"; then
   ok "Auto-committed session clone work: ${msg}"

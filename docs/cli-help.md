@@ -1,6 +1,6 @@
-# ask CLI help menus
+# agentstack CLI help menus
 
-How `ask` structures terminal help. Help text lives in
+How `agentstack` structures terminal help. Help text lives in
 **external files** under `docs/help/`; shell code only routes to the right file.
 
 ## Design goals
@@ -8,8 +8,8 @@ How `ask` structures terminal help. Help text lives in
 1. **Main menu lists direct subcommands only** -- no flags, no nested verbs.
 2. **Each command owns its help file** -- options, subcommands, examples, and
    cross-links stay out of the main menu.
-3. **Nested subcommands get their own files** -- e.g. `ask sync all` and
-   `ask up trim` are not summarized on the main menu; their help files describe
+3. **Nested subcommands get their own files** -- e.g. `agentstack sync all` and
+   `agentstack up trim` are not summarized on the main menu; their help files describe
    them fully.
 4. **Single source of truth** -- edit the `.txt` file, not a heredoc in shell.
 
@@ -17,62 +17,62 @@ How `ask` structures terminal help. Help text lives in
 
 | File | Shown by |
 |------|----------|
-| `docs/help/ask.txt` | `ask`, `ask help` |
-| `docs/help/ask-sync.txt` | `ask sync help`, `ask help sync` |
-| `docs/help/ask-sync-all.txt` | `ask sync all help`, `ask help sync all` |
-| `docs/help/ask-adopt.txt` | `ask adopt help`, `ask help adopt` |
-| `docs/help/ask-discover.txt` | `ask discover help`, `ask help discover` |
-| `docs/help/ask-list.txt` | `ask list help`, `ask help list` |
-| `docs/help/ask-status.txt` | `ask status help`, `ask help status` |
-| `docs/help/ask-info.txt` | `ask info help`, `ask help info` |
-| `docs/help/ask-drop.txt` | `ask drop help`, `ask help drop` (collapse all, clone #n, upstream copy) |
-| `docs/help/ask-up.txt` | `ask up help`, `ask help up` |
-| `docs/help/ask-up-trim.txt` | `ask up trim help`, `ask help up trim` |
-| `docs/help/ask-publish.txt` | `ask publish help`, `ask help publish` |
+| `docs/help/agentstack.txt` | `agentstack`, `agentstack help` |
+| `docs/help/agentstack-sync.txt` | `agentstack sync help`, `agentstack help sync` |
+| `docs/help/agentstack-sync-all.txt` | `agentstack sync all help`, `agentstack help sync all` |
+| `docs/help/agentstack-adopt.txt` | `agentstack adopt help`, `agentstack help adopt` |
+| `docs/help/agentstack-discover.txt` | `agentstack discover help`, `agentstack help discover` |
+| `docs/help/agentstack-list.txt` | `agentstack list help`, `agentstack help list` |
+| `docs/help/agentstack-status.txt` | `agentstack status help`, `agentstack help status` |
+| `docs/help/agentstack-info.txt` | `agentstack info help`, `agentstack help info` |
+| `docs/help/agentstack-drop.txt` | `agentstack drop help`, `agentstack help drop` (collapse all, clone #n, upstream copy) |
+| `docs/help/agentstack-up.txt` | `agentstack up help`, `agentstack help up` |
+| `docs/help/agentstack-up-trim.txt` | `agentstack up trim help`, `agentstack help up trim` |
+| `docs/help/agentstack-publish.txt` | `agentstack publish help`, `agentstack help publish` |
 
 Naming convention (a consumer_repo CLI uses the same `consumer_repo-<command>.txt` shape):
 
-- `ask.txt` -- top-level command catalog
-- `ask-<command>.txt` -- one file per help topic the router can dispatch
-- `ask-<parent>-<nested>.txt` -- nested subcommand help
+- `agentstack.txt` -- top-level command catalog
+- `agentstack-<command>.txt` -- one file per help topic the router can dispatch
+- `agentstack-<parent>-<nested>.txt` -- nested subcommand help
 
 ## Invocation patterns
 
 All of these are equivalent where noted:
 
 ```bash
-ask                          # main menu (same as ask help)
-ask help
-ask help sync
-ask sync help
-ask sync -h                  # legacy; prefer ask sync help
-ask help sync all
-ask sync all help
-ask help up trim
-ask up trim help
-ask publish help
+agentstack                          # main menu (same as agentstack help)
+agentstack help
+agentstack help sync
+agentstack sync help
+agentstack sync -h                  # legacy; prefer agentstack sync help
+agentstack help sync all
+agentstack sync all help
+agentstack help up trim
+agentstack up trim help
+agentstack publish help
 ```
 
 Router entry points:
 
-- `scripts/ask.sh` -- `help` / `-h` / `--help` as first arg; `ask help <topic>`
-- `scripts/lib/ask-aliases.sh` -- each `ask_*` function checks `help` as first
+- `scripts/agentstack.sh` -- `help` / `-h` / `--help` as first arg; `agentstack help <topic>`
+- `scripts/lib/agentstack-aliases.sh` -- each `agentstack_*` function checks `help` as first
   positional arg after global flags are stripped
 
 Implementation helpers:
 
-- `_ask_cat_help <filename>` -- print `docs/help/<filename>`
-- `_ask_help_requested <arg>` -- true for `help`, `-h`, `--help`
-- `ask_help_topic <command> [nested]` -- dispatch from `ask help ...`
+- `_agentstack_cat_help <filename>` -- print `docs/help/<filename>`
+- `_agentstack_help_requested <arg>` -- true for `help`, `-h`, `--help`
+- `agentstack_help_topic <command> [nested]` -- dispatch from `agentstack help ...`
 
-## Main menu format (`ask.txt`)
+## Main menu format (`agentstack.txt`)
 
 Main menu shape:
 
-1. **Title line** -- `ask -- <one-line description>`
+1. **Title line** -- `agentstack -- <one-line description>`
 2. **Short intro** -- pwd-oriented usage note (one paragraph)
 3. **`Commands:`** -- flat list of **direct** subcommands only (name + one-line blurb)
-4. **Help pointer** -- `Use 'ask <command> help' for detailed help...`
+4. **Help pointer** -- `Use 'agentstack <command> help' for detailed help...`
 5. **`Global Options:`** -- flags valid on any invocation
 6. **Environment / paths** -- repo roots, session clone parents
 7. **See also** -- links to markdown docs (not duplicated in terminal)
@@ -83,11 +83,11 @@ Do **not** put on the main menu:
 - Nested subcommands (`sync all`, `up trim`)
 - Usage examples for individual commands
 
-## Subcommand help format (`ask-<command>.txt`)
+## Subcommand help format (`agentstack-<command>.txt`)
 
 Each subcommand file should include as needed:
 
-1. **Title** -- `ask <command> -- <description>`
+1. **Title** -- `agentstack <command> -- <description>`
 2. **Intro** -- what it does, where to run it from
 3. **`Usage:`** -- invocation patterns
 4. **`Subcommands:`** -- only direct children of this command
@@ -95,32 +95,32 @@ Each subcommand file should include as needed:
 6. **`Help:`** -- list accepted help invocations for this topic
 7. **`See also:`** -- other help files or `docs/*.md`
 
-Nested files (`ask-sync-all.txt`, `ask-up-trim.txt`) follow the same sections but
+Nested files (`agentstack-sync-all.txt`, `agentstack-up-trim.txt`) follow the same sections but
 omit unrelated subcommands.
 
-**Multi-mode commands:** `ask-drop.txt` documents three behaviors in one file
-(bare `ask drop`, `ask drop <n>`, `ask drop <src> [<dest>]`), selected at
+**Multi-mode commands:** `agentstack-drop.txt` documents three behaviors in one file
+(bare `agentstack drop`, `agentstack drop <n>`, `agentstack drop <src> [<dest>]`), selected at
 runtime by argument shape. Do not split into separate top-level commands on the
 main menu.
 
 ## Adding a new subcommand
 
-1. Add a one-line entry under `Commands:` in `docs/help/ask.txt` (if top-level).
-2. Create `docs/help/ask-<name>.txt` with full detail.
-3. Add `ask_help_<name>()` in `scripts/lib/ask-aliases.sh` calling `_ask_cat_help`.
-4. Wire `ask_help_topic` and the command function's `_ask_help_requested` check.
+1. Add a one-line entry under `Commands:` in `docs/help/agentstack.txt` (if top-level).
+2. Create `docs/help/agentstack-<name>.txt` with full detail.
+3. Add `agentstack_help_<name>()` in `scripts/lib/agentstack-aliases.sh` calling `_agentstack_cat_help`.
+4. Wire `agentstack_help_topic` and the command function's `_agentstack_help_requested` check.
 5. Update this file's table and `docs/help/README.md`.
 
 ## Relationship to markdown docs
 
 | Layer | Purpose |
 |-------|---------|
-| `docs/help/*.txt` | Terminal help (`ask ... help`) -- concise, copy-paste ready |
-| `docs/ask.md` | Workflow, semantics, human/agent policy |
+| `docs/help/*.txt` | Terminal help (`agentstack ... help`) -- concise, copy-paste ready |
+| `docs/agentstack.md` | Workflow, semantics, human/agent policy |
 | `docs/cli.md` | Log tags, global flags, log file paths |
 | `docs/cli-help.md` | This file -- help menu structure and maintenance |
 
-Optional future pattern: `ask-<command>-detailed.txt` for deep dives
+Optional future pattern: `agentstack-<command>-detailed.txt` for deep dives
 referenced from quick help but not printed by default.
 
 ## consumer_repo pattern

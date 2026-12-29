@@ -67,7 +67,7 @@ toplevel="$(readlink -f "$toplevel")"
 
 # Already in a session clone: confirm it, do not spawn another.
 if agent_session_under_clone_parent "$toplevel"; then
-  emit_context "agentstack: you are already in your Claude Code session clone at ${toplevel}. Work here (absolute paths); never edit the canonical repo. Run 'ask sync' from canonical to hand off."
+  emit_context "agentstack: you are already in your Claude Code session clone at ${toplevel}. Work here (absolute paths); never edit the canonical repo. Run 'agentstack sync' from canonical to hand off."
 fi
 
 # In canonical (or an unrelated dir). Load consumer identity; a repo with no
@@ -109,8 +109,8 @@ else
     rm -rf "$clone" 2>/dev/null || true
     emit_nothing
   fi
-  if ! bash "${SCRIPT_DIR}/ask.sh" adopt --claude --canonical "$canonical" "$clone" >&2 2>&1; then
-    log "ask adopt failed for ${clone}; no context added"
+  if ! bash "${SCRIPT_DIR}/agentstack.sh" adopt --claude --canonical "$canonical" "$clone" >&2 2>&1; then
+    log "agentstack adopt failed for ${clone}; no context added"
     emit_nothing
   fi
 fi
@@ -147,4 +147,4 @@ grant_clone_dir_access() {
 }
 grant_clone_dir_access "$(dirname "$clone")"
 
-emit_context "agentstack: your Claude Code session clone is ready at ${clone}. Work there using ABSOLUTE paths -- never edit the canonical repo at ${canonical}. This is AI git workflow step 1 (session align), done for you. When the human says 'sync'/'ask', run: cd ${canonical} && ask sync."
+emit_context "agentstack: your Claude Code session clone is ready at ${clone}. Work there using ABSOLUTE paths -- never edit the canonical repo at ${canonical}. This is AI git workflow step 1 (session align), done for you. When the human says 'sync', run: cd ${canonical} && agentstack sync."

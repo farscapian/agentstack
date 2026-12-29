@@ -71,7 +71,7 @@ agentstack_infer_config() {
     return 0
   fi
 
-  # Template repo (agentstack itself) or a worktree before ask adopt writes .env.
+  # Template repo (agentstack itself) or a worktree before agentstack adopt writes .env.
   if [[ -f "${dir}/scripts/init_grok_session.sh" && -d "${dir}/docs" ]]; then
     AGENTSTACK_HOST_ROOT="$dir"
     AGENTSTACK_CONFIG_FILE=""
@@ -122,7 +122,7 @@ agentstack_apply_defaults() {
 
   # Colon-separated parent dirs under which agent session worktrees live -- the
   # agents' own defaults (~/.claude/worktrees, ~/.grok/worktrees). Single source of
-  # truth for both the init scripts and ask's worktree discovery (which matches by
+  # truth for both the init scripts and agentstack's worktree discovery (which matches by
   # git origin URL -- no project-specific subdir naming assumed).
   AGENT_SESSION_CLONE_PARENT="${AGENT_SESSION_CLONE_PARENT:-${HOME}/.claude/worktrees:${HOME}/.grok/worktrees}"
 
@@ -170,7 +170,7 @@ agentstack_resolve_guidance_paths() {
 }
 
 # Backstop for the bump-delta protocol: detect a pending agentstack reconcile
-# even when no .agentstack-bump watch file is present -- e.g. ask publish
+# even when no .agentstack-bump watch file is present -- e.g. agentstack publish
 # deferred an action-bearing bump (it does not auto-commit those). Echoes the
 # range "OLD..NEW" and returns 0 if the .agentstack submodule is behind its
 # remote; returns 1 (no output) otherwise, including the template repo (no
@@ -358,8 +358,8 @@ agentstack_missing_stop_autocommit_hook() {
 # reminder keeps resurfacing on every commit until the agent reconciles and
 # removes it (it never blocks the commit). This is the init-side backstop for a
 # deferred action-bearing bump when there was no
-# in-flight clone for ask publish to flag at publish time. Mirrors the writer in
-# ask-aliases.sh (_ask_publish_flag_clone): excluded via .git/info/exclude so it
+# in-flight clone for agentstack publish to flag at publish time. Mirrors the writer in
+# agentstack-aliases.sh (_agentstack_publish_flag_clone): excluded via .git/info/exclude so it
 # never shows in git status, is never committed, and survives reset --hard +
 # clean -fd. $2 is a one-line headline; $3 (optional) is extra guidance appended
 # before the footer. No-op returning 1 if a watch file already exists.

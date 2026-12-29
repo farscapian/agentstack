@@ -1,22 +1,22 @@
-ask adopt -- make an agent-created worktree ask-aware
+agentstack adopt -- make an agent-created worktree agentstack-aware
 
 Usage:
-  ask adopt [PATH]
-  ask adopt --grok [PATH]
-  ask adopt --claude [PATH]
-  ask adopt --canonical PATH [PATH]
-  ask adopt --title "TITLE" [PATH]
+  agentstack adopt [PATH]
+  agentstack adopt --grok [PATH]
+  agentstack adopt --claude [PATH]
+  agentstack adopt --canonical PATH [PATH]
+  agentstack adopt --title "TITLE" [PATH]
 
-ask does NOT create worktrees. Grok and Claude Code create their own under
-their default roots (~/.grok/worktrees, ~/.claude/worktrees). Point ask adopt at
-one of those worktrees to make it ask-aware: it writes .agentstack.env
+agentstack does NOT create worktrees. Grok and Claude Code create their own under
+their default roots (~/.grok/worktrees, ~/.claude/worktrees). Point agentstack adopt at
+one of those worktrees to make it agentstack-aware: it writes .agentstack.env
 (derived from the canonical repo) and aligns the worktree via init_*_session.sh.
 
 Canonical-only: refuses to run from an agent session clone (cd to the
 canonical repo first, then pass the worktree's path).
 
 The canonical repo is either given with --canonical or resolved from the
-worktree's origin URL via AGENTSTACK_PROJECT_ROOTS. 'ask discover --adopt'
+worktree's origin URL via AGENTSTACK_PROJECT_ROOTS. 'agentstack discover --adopt'
 always passes --canonical (the repo it is discovering for), so adoption uses the
 correct canonical and never mis-resolves when several checkouts share an origin.
 
@@ -29,7 +29,7 @@ Options:
   --canonical PATH    Use this canonical repo instead of resolving by origin URL.
                       Adoption is rejected if the worktree's origin does not match
                       this repo's origin (guards against the wrong canonical).
-  --title TITLE       Human-set session title shown in 'ask list' (wins over
+  --title TITLE       Human-set session title shown in 'agentstack list' (wins over
                       the agent-derived title)
 
 Arguments:
@@ -41,10 +41,10 @@ Arguments:
                       ~/.grok/worktrees -> grok); pass --grok/--claude when it
                       cannot be inferred.
 
-Note: 'ask sync' handoff for LINKED worktrees is not yet supported (they share
+Note: 'agentstack sync' handoff for LINKED worktrees is not yet supported (they share
 canonical's repo); adopt still works, but land their commits into canonical main
 manually for now. Full clones hand off normally.
 
 Help:
-  ask adopt help
-  ask help adopt
+  agentstack adopt help
+  agentstack help adopt
