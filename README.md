@@ -7,7 +7,9 @@ Shared AI agent guidance and workflow tooling for projects. Add this repo as a *
 | Path (in this repo) | Purpose |
 |---------------------|---------|
 | `docs/` | Generic agent docs: workflow, agentstack, conventions, security, terminal tips, etc. |
-| `scripts/` | `agentstack.sh` CLI, `init_grok_session.sh`, `init_claude_session.sh`, git hooks |
+| `agentstack.sh` | CLI entrypoint: parses global flags and dispatches subcommands |
+| `setup.sh` | One-time setup: installs the shell wrapper and git receive config (no CLI logic) |
+| `scripts/` | CLI implementation (`lib/agentstack-aliases.sh`), `init_grok_session.sh`, `init_claude_session.sh`, git hooks |
 | `templates/` | Stubs for wiring a new project (`.agentstack.env`, `CLAUDE.md`, project `docs/`) |
 
 When mounted as a submodule in a host project:
@@ -51,7 +53,7 @@ Full details: [`docs/workflow.md`](docs/workflow.md) and [`docs/agentstack.md`](
 
 ## `agentstack` CLI (human-side handoff)
 
-Entry point: [`scripts/agentstack.sh`](scripts/agentstack.sh). After [`scripts/install-shell-aliases.sh`](scripts/install-shell-aliases.sh), your shell defines a thin `agentstack()` wrapper and an `agent` alias for it. **Pwd-oriented:** `cd` to the canonical repo or a session clone, then run a command.
+Entry point: [`agentstack.sh`](agentstack.sh). After [`scripts/install-shell-aliases.sh`](scripts/install-shell-aliases.sh), your shell defines a thin `agentstack()` wrapper and an `agent` alias for it. **Pwd-oriented:** `cd` to the canonical repo or a session clone, then run a command.
 
 ### Handoff
 

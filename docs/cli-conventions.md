@@ -144,8 +144,12 @@ the commit introducing this file.)
 
 - **consumer_repo** -- `consumer_repo.sh` (entrypoint, `main()` dispatch, message
   helpers, global-argv parser) and `docs/help/*.txt` (help catalog).
-- **agentstack** -- `scripts/agentstack.sh` + `scripts/lib/agentstack-aliases.sh` follow the
-  help-file half and the `LOG_TO_FILE` logging pattern.
+- **agentstack** -- `agentstack.sh` (entrypoint, global-argv parsing, `main()` dispatch
+  to `cmd_<name>`), `scripts/lib/agentstack-aliases.sh` (implementation),
+  `scripts/lib/cli-log.sh` (message helpers), and `docs/help/*.txt`. Known
+  exceptions: no `--json`; `--dry-run` only on `sync all` and `up trim`; and no
+  preamble (section 12), because `agentstack sync` prompts about dirty canonical
+  work itself and an auto-commit would bypass that prompt.
 
 See also: [cli-help.md](cli-help.md) (help-file layout), [conventions.md](conventions.md)
 (output tags, ASCII), [code-quality.md](code-quality.md) (shellcheck),

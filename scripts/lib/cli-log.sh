@@ -13,6 +13,14 @@ AS_CLI_TIMESTAMP=0
 AS_CLI_LOG_ID=""
 AS_CLI_LOG_FILE=""
 
+# Invocation-wide values set by _as_cli_parse_global_argv. The per-command parser
+# starts from these, so flags given before the subcommand are not lost.
+AS_CLI_BASE_VERBOSE=0
+AS_CLI_BASE_QUIET=0
+AS_CLI_BASE_TIMESTAMP=0
+AS_CLI_BASE_LOG_ID=""
+_AS_CLI_LOG_OPENED=""
+
 # Host projects override in .agentstack.env or before sourcing:
 #   AGENTSTACK_CLI_LOG_DIR   (default: ~/.docs/logs)
 #   AGENTSTACK_CLI_LOG_PREFIX (default: cli) -> <prefix>-<id>.log
@@ -71,6 +79,9 @@ _as_cli_timestamp_prefix() {
 
 _as_cli_log_open() {
   [[ -n "${AS_CLI_LOG_FILE:-}" ]] || return 0
+  # Nested command calls re-parse flags; write the header once per log file.
+  [[ "${_AS_CLI_LOG_OPENED:-}" != "$AS_CLI_LOG_FILE" ]] || return 0
+  _AS_CLI_LOG_OPENED="$AS_CLI_LOG_FILE"
   local dir
   dir=$(dirname "$AS_CLI_LOG_FILE")
   [[ "$dir" == "." || -z "$dir" ]] || mkdir -p "$dir" 2>/dev/null || true
@@ -159,16 +170,59 @@ _as_cli_debugf() {
   _as_cli_emitf DEBUG stderr '[DEBUG]' "$@"
 }
 
+# Entrypoint parser: strip global output flags from anywhere in "$@" (before or
+# after the subcommand), store the remainder in the nameref $1, and make the
+# flags stick for every later _as_cli_parse_global_flags call. Stops at `--`.
+# Returns 1 on invalid flag combinations.
+_as_cli_parse_global_argv() {
+  local -n _as_cli_argv_out=$1
+  shift
+  local -a _as_cli_unused=()
+  _as_cli_argv_out=()
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -v|--verbose)  AS_CLI_BASE_VERBOSE=1 ;;
+      -q|--quiet)    AS_CLI_BASE_QUIET=1 ;;
+      --timestamp)   AS_CLI_BASE_TIMESTAMP=1 ;;
+      --log-id|--log-id=*)
+        if [[ "$1" == --log-id ]]; then
+          shift
+          AS_CLI_BASE_LOG_ID="${1:-}"
+        else
+          AS_CLI_BASE_LOG_ID="${1#--log-id=}"
+        fi
+        if [[ -z "$AS_CLI_BASE_LOG_ID" ]]; then
+          _as_cli_err 'cli-log: --log-id requires an id (e.g. --log-id=handoff-1)'
+          return 1
+        fi
+        ;;
+      --)
+        _as_cli_argv_out+=("$@")
+        break
+        ;;
+      *) _as_cli_argv_out+=("$1") ;;
+    esac
+    shift
+  done
+
+  if [[ "$AS_CLI_BASE_VERBOSE" -eq 1 && "$AS_CLI_BASE_QUIET" -eq 1 ]]; then
+    _as_cli_err 'cli-log: -v/--verbose and -q/--quiet are mutually exclusive -- pass only one'
+    return 1
+  fi
+  _as_cli_parse_global_flags _as_cli_unused
+}
+
 # Strip global output flags from "$@" and store the remainder in the nameref $1.
 # Returns 1 on invalid flag combinations.
 _as_cli_parse_global_flags() {
   local -n _as_cli_out=$1
   shift
   _as_cli_out=()
-  AS_CLI_VERBOSE=0
-  AS_CLI_QUIET=0
-  AS_CLI_TIMESTAMP=0
-  AS_CLI_LOG_ID=""
+  AS_CLI_VERBOSE="${AS_CLI_BASE_VERBOSE:-0}"
+  AS_CLI_QUIET="${AS_CLI_BASE_QUIET:-0}"
+  AS_CLI_TIMESTAMP="${AS_CLI_BASE_TIMESTAMP:-0}"
+  AS_CLI_LOG_ID="${AS_CLI_BASE_LOG_ID:-}"
   AS_CLI_LOG_FILE=""
 
   while [[ $# -gt 0 ]]; do

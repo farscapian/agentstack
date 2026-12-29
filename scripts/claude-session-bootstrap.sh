@@ -109,7 +109,7 @@ else
     rm -rf "$clone" 2>/dev/null || true
     emit_nothing
   fi
-  if ! bash "${SCRIPT_DIR}/agentstack.sh" adopt --claude --canonical "$canonical" "$clone" >&2 2>&1; then
+  if ! bash "${SCRIPT_DIR}/../agentstack.sh" adopt --claude --canonical "$canonical" "$clone" >&2 2>&1; then
     log "agentstack adopt failed for ${clone}; no context added"
     emit_nothing
   fi

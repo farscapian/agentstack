@@ -2,7 +2,7 @@
 
 Human-side helper for the AI git workflow step **local-sync** (session clone -> canonical local repo via the `local-sync` remote). Agents commit in the session clone; the human runs `agentstack sync` to local-sync with the canonical local repo, reviews, then `git push origin main`. Bare `agentstack` shows the main help menu.
 
-**Canonical source:** [`scripts/agentstack.sh`](../scripts/agentstack.sh) and [`scripts/lib/agentstack-aliases.sh`](../scripts/lib/agentstack-aliases.sh) (tracked). Install the thin `agentstack()` wrapper with [`scripts/install-shell-aliases.sh`](../scripts/install-shell-aliases.sh) (both `init_*_session.sh` call it). Do **not** hand-edit the managed block in `~/.bash_aliases`.
+**Canonical source:** [`agentstack.sh`](../agentstack.sh) and [`scripts/lib/agentstack-aliases.sh`](../scripts/lib/agentstack-aliases.sh) (tracked). Install the thin `agentstack()` wrapper with [`scripts/install-shell-aliases.sh`](../scripts/install-shell-aliases.sh) (both `init_*_session.sh` call it). Do **not** hand-edit the managed block in `~/.bash_aliases`.
 
 ## Name and alias
 
@@ -10,7 +10,7 @@ The command is named after the project. `agent` is a shell alias for it: `agent 
 
 Performs local-sync from the matching session clone (Claude or Grok) into the canonical local repo (`CANONICAL_LOCAL_REPO` in host `.agentstack.env`; defaults to the repo root). **Pwd-oriented:** `cd` to the canonical repo, then run `agentstack sync` or `agentstack up` -- no repo-name argument. `agentstack sync`, `agentstack up`, `agentstack publish`, and `agentstack adopt` are **canonical-only**: they refuse to run from an agent session clone (see [Guards](#guards)).
 
-**Canonical entry:** [`scripts/agentstack.sh`](../scripts/agentstack.sh) (tracked), with implementation in [`scripts/lib/agentstack-aliases.sh`](../scripts/lib/agentstack-aliases.sh). After `install-shell-aliases.sh`, your shell defines only a thin `agentstack()` wrapper that runs `bash scripts/agentstack.sh`.
+**Canonical entry:** [`agentstack.sh`](../agentstack.sh) (tracked), with implementation in [`scripts/lib/agentstack-aliases.sh`](../scripts/lib/agentstack-aliases.sh). After `install-shell-aliases.sh`, your shell defines only a thin `agentstack()` wrapper that runs `bash agentstack.sh`.
 
 Retired names: `s2s`, `land`, `s2ps`, `s2is`, `push`, `ass push`, `ask` (formerly `nut`, then `ass`).
 
@@ -306,10 +306,11 @@ into agentstack (see `docs/help/agentstack-drop.txt`).
 
 The functions and aliases live in the tracked canonical file
 [`scripts/lib/agentstack-aliases.sh`](../scripts/lib/agentstack-aliases.sh) -- `_agentstack_*` helpers and command
-functions (`agentstack`, `agentstack_up`, `agentstack_up_trim`, `agentstack_publish`, `agentstack_adopt`,
+functions (`agentstack_up`, `agentstack_up_trim`, `agentstack_publish`, `agentstack_adopt`,
 `agentstack_discover`, `agentstack_status`, `agentstack_info`, `agentstack_list`, `agentstack_sync`, `agentstack_sync_all`,
 `agentstack_drop`).
-[`scripts/agentstack.sh`](../scripts/agentstack.sh) is the subcommand router.
+[`agentstack.sh`](../agentstack.sh) at the repo root is the entrypoint: it parses global flags and
+dispatches each subcommand to a `cmd_<name>` function. `setup.sh` only installs the shell wrapper.
 
 Install / update the thin `agentstack()` wrapper in your shell:
 

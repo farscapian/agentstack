@@ -9,6 +9,8 @@
 # source of truth), which idempotently writes a managed `agentstack()` wrapper into
 # ~/.bash_aliases and ensures ~/.bashrc sources it. No sudo, no system files --
 # everything lives under $HOME and inside this repo.
+#
+# Setup only: subcommands are parsed and dispatched by agentstack.sh, never here.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

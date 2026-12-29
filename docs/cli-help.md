@@ -55,7 +55,7 @@ agentstack publish help
 
 Router entry points:
 
-- `scripts/agentstack.sh` -- `help` / `-h` / `--help` as first arg; `agentstack help <topic>`
+- `agentstack.sh` (repo root) -- `help` / `-h` / `--help` as first arg; `agentstack help <topic>`
 - `scripts/lib/agentstack-aliases.sh` -- each `agentstack_*` function checks `help` as first
   positional arg after global flags are stripped
 
@@ -108,8 +108,9 @@ main menu.
 1. Add a one-line entry under `Commands:` in `docs/help/agentstack.txt` (if top-level).
 2. Create `docs/help/agentstack-<name>.txt` with full detail.
 3. Add `agentstack_help_<name>()` in `scripts/lib/agentstack-aliases.sh` calling `_agentstack_cat_help`.
-4. Wire `agentstack_help_topic` and the command function's `_agentstack_help_requested` check.
-5. Update this file's table and `docs/help/README.md`.
+4. Add `cmd_<name>()` and its `case` line in `agentstack.sh`.
+5. Wire `agentstack_help_topic` and the command function's `_agentstack_help_requested` check.
+6. Update this file's table and `docs/help/README.md`.
 
 ## Relationship to markdown docs
 

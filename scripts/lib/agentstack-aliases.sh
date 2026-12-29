@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# agentstack-aliases.sh -- agentstack CLI implementation library (sourced by scripts/agentstack.sh).
+# agentstack-aliases.sh -- agentstack CLI implementation library (sourced by agentstack.sh).
 #
-# Command entry point: scripts/agentstack.sh. install-shell-aliases.sh installs a thin
+# Command entry point: agentstack.sh (repo root). install-shell-aliases.sh installs a thin
 # agentstack() wrapper only. docs/agentstack.md documents usage.
 #
 # shellcheck shell=bash
@@ -28,10 +28,10 @@ _AGENTSTACK_ALIASES_LIB_DIR=$(
 source "${_AGENTSTACK_ALIASES_LIB_DIR}/session-clones.sh"
 # AGENT_SESSION_CLONE_PARENT comes from session-clones.sh (agents' worktree roots).
 # Override AGENT_SESSION_CLONE_PARENT before sourcing agentstack-aliases to customize discovery.
+# Set before sourcing: cli-log.sh fills in its own default prefix when unset.
+: "${AGENTSTACK_CLI_LOG_PREFIX:=agentstack}"
 # shellcheck source=cli-log.sh
 source "${_AGENTSTACK_ALIASES_LIB_DIR}/cli-log.sh"
-: "${AGENTSTACK_CLI_LOG_PREFIX:=agentstack}"
-: "${AGENTSTACK_CLI_LOG_DIR:=${HOME}/.docs/logs}"
 
 _AGENTSTACK_REPO_ROOT="$(cd "${_AGENTSTACK_ALIASES_LIB_DIR}/../.." && pwd)"
 _AGENTSTACK_HELP_DIR="${_AGENTSTACK_REPO_ROOT}/docs/help"
@@ -97,7 +97,7 @@ agentstack_help_topic() {
     drop) agentstack_help_drop ;;
     trim) agentstack_help_up_trim ;;
     *)
-      _agentstack_err "agentstack: unknown help topic: ${topic}"
+      _agentstack_err "agentstack: unknown help topic: ${topic} (try: agentstack help)"
       return 1
       ;;
   esac
@@ -2031,27 +2031,6 @@ _agentstack_resolve_sync_target() {
   printf '%s\n' "$(readlink -f "$sync_target")"
 }
 
-agentstack()
-{
-  local -a _agentstack_argv
-  local arg
-  _as_cli_parse_global_flags _agentstack_argv "$@" || return 1
-
-  for arg in "${_agentstack_argv[@]}"; do
-    case "$arg" in
-      -h|--help|help) _agentstack_main_usage; return 0 ;;
-    esac
-  done
-
-  if [[ ${#_agentstack_argv[@]} -eq 0 ]]; then
-    _agentstack_main_usage
-    return 0
-  fi
-
-  _agentstack_err "agentstack: use a subcommand (try: agentstack help)"
-  return 1
-}
-
 # Refuse to push over a non-SSH origin. HTTPS hangs on an interactive
 # username/password prompt (and GitHub no longer accepts a plain password
 # there anyway -- only a PAT), which blocks agentstack up / agentstack publish outright and,
@@ -3041,7 +3020,7 @@ _agentstack_up_trim_one() {
 _agentstack_pwd_is_template() {
   local here
   here=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
-  [[ -f "${here}/scripts/agentstack.sh" && -f "${here}/scripts/lib/agentstack-aliases.sh" ]]
+  [[ -f "${here}/scripts/lib/agentstack-aliases.sh" ]]
 }
 
 agentstack_up_trim() {

@@ -2,7 +2,7 @@
 # install-shell-aliases.sh -- idempotently install the thin agentstack() shell wrapper
 # and its `agent` alias.
 #
-# Writes a managed block into ~/.bash_aliases that defines agentstack() -> bash scripts/agentstack.sh.
+# Writes a managed block into ~/.bash_aliases that defines agentstack() -> bash agentstack.sh (repo root).
 # All command logic lives in the repo (agentstack.sh + lib/agentstack-aliases.sh). Re-running replaces
 # the managed block in place. Both init_*_session.sh call this; humans can run it directly.
 #
@@ -14,7 +14,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/session-clones.sh
 source "${SCRIPT_DIR}/lib/session-clones.sh"
-AGENTSTACK_CLI="${SCRIPT_DIR}/agentstack.sh"
+AGENTSTACK_CLI="${SCRIPT_DIR}/../agentstack.sh"
 
 BEGIN_MARK="# >>> agentstack shell aliases >>>"
 END_MARK="# <<< agentstack shell aliases <<<"
@@ -111,7 +111,7 @@ resolve_agentstack_cli() {
   local IFS=:
   for r in $roots; do
     [[ -n "$r" ]] || continue
-    cand="${r}/agentstack/scripts/agentstack.sh"
+    cand="${r}/agentstack/agentstack.sh"
     [[ -f "$cand" ]] && { readlink -f "$cand"; return 0; }
   done
   parents="${AGENT_SESSION_CLONE_PARENT}"
@@ -132,7 +132,7 @@ trap 'rm -f "$tmp"' EXIT
 {
   printf '%s\n' "$BEGIN_MARK"
   printf '%s\n' "# Managed by agentstack scripts/install-shell-aliases.sh -- do not edit."
-  printf '%s\n' "# Thin wrapper: agentstack() -> bash scripts/agentstack.sh (all logic in the repo)."
+  printf '%s\n' "# Thin wrapper: agentstack() -> bash agentstack.sh (all logic in the repo)."
   if [[ -n "$DEFAULT_ROOTS" ]] && _project_roots_valid "$DEFAULT_ROOTS"; then
     printf '%s\n' "# Default project-roots search path (computed at install time)."
     printf ': "${AGENTSTACK_PROJECT_ROOTS:=%s}"\n' "$DEFAULT_ROOTS"

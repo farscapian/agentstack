@@ -1,6 +1,6 @@
 # CLI output conventions
 
-Shared logging for the **agentstack** handoff CLI (`scripts/agentstack.sh`, `scripts/lib/agentstack-aliases.sh`)
+Shared logging for the **agentstack** handoff CLI (`agentstack.sh`, `scripts/lib/agentstack-aliases.sh`)
 and for host-project entry scripts that source `scripts/lib/cli-log.sh`.
 
 ## Message tags
@@ -17,9 +17,10 @@ Tags are colored on a TTY: blue `[INFO]`, green `[OK]`, yellow
 `[WARN]`, red `[ERR]`, dim `[DEBUG]`. Set `NO_COLOR=1` or `AS_CLI_COLOR=0` to
 disable. Log files (`--log-id`) always store plain ASCII tags without escapes.
 
-## Global flags (agentstack sync / agentstack up)
+## Global flags
 
-Parsed **before** subcommands and passed through nested calls where applicable:
+Valid **before or after** any subcommand (`_as_cli_parse_global_argv`) and kept through nested calls.
+`-v` and `-q` are mutually exclusive:
 
 | Flag | Effect |
 |------|--------|
@@ -34,7 +35,7 @@ Examples:
 agentstack sync -v
 agentstack up --timestamp
 agentstack sync --log-id=handoff-20260626
-bash scripts/agentstack.sh up trim --dry-run -v
+agentstack -v status                 # same as: agentstack status -v
 ```
 
 ## Log files
