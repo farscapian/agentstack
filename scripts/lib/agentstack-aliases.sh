@@ -64,7 +64,6 @@ agentstack_help_new() { _agentstack_cat_help agentstack-new.txt; }
 agentstack_help_adopt() { _agentstack_cat_help agentstack-adopt.txt; }
 agentstack_help_discover() { _agentstack_cat_help agentstack-discover.txt; }
 agentstack_help_list() { _agentstack_cat_help agentstack-list.txt; }
-agentstack_help_status() { _agentstack_cat_help agentstack-status.txt; }
 agentstack_help_info() { _agentstack_cat_help agentstack-info.txt; }
 agentstack_help_drop() { _agentstack_cat_help agentstack-drop.txt; }
 agentstack_help_up() { _agentstack_cat_help agentstack-up.txt; }
@@ -94,7 +93,10 @@ agentstack_help_topic() {
     adopt) agentstack_help_adopt ;;
     discover) agentstack_help_discover ;;
     list) agentstack_help_list ;;
-    status) agentstack_help_status ;;
+    status)
+      _agentstack_err "agentstack status has been merged into 'agentstack list' (try: agentstack list help)"
+      return 1
+      ;;
     info) agentstack_help_info ;;
     drop) agentstack_help_drop ;;
     trim) agentstack_help_up_trim ;;
@@ -431,119 +433,8 @@ _agentstack_origin_ahead_behind() {
   printf '? ?\n'
 }
 
-_agentstack_status_notes() {
-  local path="$1" pwd_here="$2"
-  local -a notes=()
-
-  [[ "$(readlink -f "$path")" == "$pwd_here" ]] && notes+=("pwd")
-  read -r _st_ahead _st_behind < <(_agentstack_origin_ahead_behind "$path") || true
-  [[ "${_st_ahead:-0}" -gt 0 && "${_st_behind:-0}" -gt 0 ]] && notes+=("diverged")
-  (IFS=', '; echo "${notes[*]}")
-}
-
-# Uncommitted work in the clone not yet in canonical (- or dirty).
-_agentstack_status_wip_column() {
-  local clone="$1"
-  if _agentstack_clone_has_dirty_worktree "$clone"; then
-    printf 'dirty'
-  else
-    printf '-'
-  fi
-}
-
-# Column layout: # agent wip [-->] | canonical ahead/behind | origin ahead/behind | path
-# --> (after wip): the clone has commits on main for agentstack sync to hand off.
-# Group title row shows canonical (SHA) --> origin/main (SHA); ahead columns align
-# under those words (gap computed from label widths).
-_AGENTSTACK_STATUS_PREFIX_W=27
-_AGENTSTACK_STATUS_CAN_AHEAD_W=6
-_AGENTSTACK_STATUS_CAN_BEHIND_W=6
-_AGENTSTACK_STATUS_ORIG_AHEAD_W=6
-_AGENTSTACK_STATUS_ORIG_BEHIND_W=6
-_AGENTSTACK_STATUS_COUNT_SEP='------'
-_AGENTSTACK_STATUS_ARROW_SEP='   -->   '
-_AGENTSTACK_STATUS_CAN_LABEL=''
-_AGENTSTACK_STATUS_ORIG_LABEL=''
-_AGENTSTACK_STATUS_ORIG_GAP=4
-_AGENTSTACK_STATUS_PATH_GAP=2
-_AGENTSTACK_STATUS_PATH_MARGIN=2
-
-_agentstack_status_table_layout() {
-  local can_head="$1" origin_head="$2"
-  local can_len arrow_len orig_len count_block_end path_start
-  _AGENTSTACK_STATUS_CAN_LABEL="canonical (${can_head})"
-  _AGENTSTACK_STATUS_ORIG_LABEL="origin/main (${origin_head})"
-  can_len=${#_AGENTSTACK_STATUS_CAN_LABEL}
-  arrow_len=${#_AGENTSTACK_STATUS_ARROW_SEP}
-  orig_len=${#_AGENTSTACK_STATUS_ORIG_LABEL}
-  _AGENTSTACK_STATUS_ORIG_GAP=$((can_len + arrow_len - _AGENTSTACK_STATUS_CAN_AHEAD_W - 1 - _AGENTSTACK_STATUS_CAN_BEHIND_W))
-  if [[ "$_AGENTSTACK_STATUS_ORIG_GAP" -lt 1 ]]; then
-    _AGENTSTACK_STATUS_ORIG_GAP=1
-  fi
-  count_block_end=$((_AGENTSTACK_STATUS_PREFIX_W
-    + _AGENTSTACK_STATUS_CAN_AHEAD_W + 1 + _AGENTSTACK_STATUS_CAN_BEHIND_W
-    + _AGENTSTACK_STATUS_ORIG_GAP
-    + _AGENTSTACK_STATUS_ORIG_AHEAD_W + 1 + _AGENTSTACK_STATUS_ORIG_BEHIND_W))
-  path_start=$((_AGENTSTACK_STATUS_PREFIX_W + can_len + arrow_len + orig_len + _AGENTSTACK_STATUS_PATH_MARGIN))
-  _AGENTSTACK_STATUS_PATH_GAP=$((path_start - count_block_end))
-  if [[ "$_AGENTSTACK_STATUS_PATH_GAP" -lt 2 ]]; then
-    _AGENTSTACK_STATUS_PATH_GAP=2
-  fi
-}
-
-# Left cols (# agent wip sync) then pad to PREFIX_W before count columns.
-_agentstack_status_format_left_cols() {
-  printf '%-3s %-7s %-7s %-5s' "$1" "$2" "$3" "$4"
-  printf '%*s' $((_AGENTSTACK_STATUS_PREFIX_W - 25)) ''
-}
-
-_agentstack_status_format_group_title_row() {
-  printf '%*s%s%s%s\n' \
-    "$_AGENTSTACK_STATUS_PREFIX_W" "" \
-    "$_AGENTSTACK_STATUS_CAN_LABEL" "$_AGENTSTACK_STATUS_ARROW_SEP" "$_AGENTSTACK_STATUS_ORIG_LABEL"
-}
-
-_agentstack_status_format_count_header() {
-  printf '%-*s' "$_AGENTSTACK_STATUS_CAN_AHEAD_W" "$1"
-  printf ' '
-  printf '%-*s' "$_AGENTSTACK_STATUS_CAN_BEHIND_W" "$2"
-  printf '%*s' "$_AGENTSTACK_STATUS_ORIG_GAP" ''
-  printf '%-*s' "$_AGENTSTACK_STATUS_ORIG_AHEAD_W" "$3"
-  printf ' '
-  printf '%-*s' "$_AGENTSTACK_STATUS_ORIG_BEHIND_W" "$4"
-}
-
-_agentstack_status_format_count_row() {
-  printf '%*s' "$_AGENTSTACK_STATUS_CAN_AHEAD_W" "$1"
-  printf ' '
-  printf '%*s' "$_AGENTSTACK_STATUS_CAN_BEHIND_W" "$2"
-  printf '%*s' "$_AGENTSTACK_STATUS_ORIG_GAP" ''
-  printf '%*s' "$_AGENTSTACK_STATUS_ORIG_AHEAD_W" "$3"
-  printf ' '
-  printf '%*s' "$_AGENTSTACK_STATUS_ORIG_BEHIND_W" "$4"
-}
-
-_agentstack_status_format_header_row() {
-  _agentstack_status_format_left_cols "$1" "$2" "$3" "$4"
-  _agentstack_status_format_count_header "$5" "$6" "$7" "$8"
-  printf '%*s%s\n' "$_AGENTSTACK_STATUS_PATH_GAP" '' "$9"
-}
-
-_agentstack_status_format_row() {
-  _agentstack_status_format_left_cols "$1" "$2" "$3" "$4"
-  _agentstack_status_format_count_row "$5" "$6" "$7" "$8"
-  printf '%*s%s' "$_AGENTSTACK_STATUS_PATH_GAP" '' "$9"
-}
-
-_agentstack_status_format_separator_row() {
-  _agentstack_status_format_header_row \
-    "---" "-------" "-------" "-----" \
-    "$_AGENTSTACK_STATUS_COUNT_SEP" "$_AGENTSTACK_STATUS_COUNT_SEP" \
-    "$_AGENTSTACK_STATUS_COUNT_SEP" "$_AGENTSTACK_STATUS_COUNT_SEP" "----"
-}
-
-# Tilde-shorten clone paths under $HOME for the status table.
-_agentstack_status_display_path() {
+# Tilde-shorten clone paths under $HOME for display.
+_agentstack_display_path() {
   local path="$1"
   path=$(readlink -f "$path")
   if [[ "$path" == "${HOME}/"* ]]; then
@@ -669,125 +560,6 @@ _agentstack_session_title() {
     claude) _agentstack_claude_session_title "$clone" ;;
     *) return 1 ;;
   esac
-}
-
-# agentstack status # column: 1* = primary (newest) clone, the rollover target;
-# ^ = rolls into #1 on trim/drop.
-_agentstack_status_index_display() {
-  local i="$1"
-  if [[ "$i" -eq 1 ]]; then
-    printf '1*'
-  else
-    printf '^'
-  fi
-}
-
-_agentstack_status_print_row() {
-  local path="$1" pwd_here="$2" canonical="$3" agent="${4:--}" idx="${5:--}"
-  local unsynced_ref="${6:-}"
-  local ahead behind can_ahead can_behind wip sync_col notes disp_path
-
-  read -r ahead behind < <(_agentstack_origin_ahead_behind "$path")
-  read -r can_ahead can_behind < <(_agentstack_clone_canonical_ahead_behind "$path" "$canonical")
-  wip=$(_agentstack_status_wip_column "$path")
-  sync_col=""
-  [[ "$can_ahead" =~ ^[1-9] && "$(git -C "$path" branch --show-current)" == main ]] && sync_col="-->"
-  notes=$(_agentstack_status_notes "$path" "$pwd_here")
-  disp_path=$(_agentstack_status_display_path "$path")
-
-  _agentstack_status_format_row "$idx" "$agent" "$wip" "$sync_col" "$can_ahead" "$can_behind" \
-    "$ahead" "$behind" "$disp_path"
-  [[ -n "$notes" ]] && printf '  (%s)' "$notes"
-  printf '\n'
-
-  # Record clones with work not yet in canonical (committed ahead of canonical, or
-  # dirty) so the caller can warn -- agentstack status never local-syncs on its own.
-  if [[ -n "$unsynced_ref" ]]; then
-    local -n _unsynced="$unsynced_ref"
-    local -a reasons=()
-    [[ "$can_ahead" =~ ^[0-9]+$ && "$can_ahead" -gt 0 ]] \
-      && reasons+=("${can_ahead} commit(s) ahead of canonical")
-    [[ "$wip" == dirty ]] && reasons+=("uncommitted work")
-    if [[ ${#reasons[@]} -gt 0 ]]; then
-      local joined="${reasons[0]}"
-      [[ ${#reasons[@]} -gt 1 ]] && joined="${joined}, ${reasons[1]}"
-      _unsynced+=("${disp_path}  (${joined})")
-    fi
-  fi
-}
-
-# agentstack status -- agent session clones vs origin/main and canonical/main.
-agentstack_status() {
-  local -a _agentstack_argv clones=() unsynced=()
-  local sync_target canonical origin repo_name pwd_here origin_head can_head
-  local clone i
-
-  if _agentstack_help_requested "${1:-}"; then
-    agentstack_help_status
-    return 0
-  fi
-
-  # agentstack status is read-only -- it never local-syncs. Run 'agentstack sync' yourself when
-  # you want to land agent work to canonical.
-  _as_cli_parse_global_flags _agentstack_argv "$@" || return 1
-  if [[ ${#_agentstack_argv[@]} -gt 0 ]]; then
-    _agentstack_err "agentstack status: unexpected argument: ${_agentstack_argv[0]} (pwd-oriented -- cd to the repo first)"
-    return 1
-  fi
-
-  sync_target=$(_agentstack_resolve_sync_target "") || return 1
-  canonical=$(readlink -f "$sync_target")
-  repo_name=$(basename "$canonical")
-  origin=$(git -C "$canonical" remote get-url origin 2>/dev/null) || {
-    _agentstack_err "agentstack status: canonical has no origin remote"
-    return 1
-  }
-  pwd_here=$(readlink -f "$(pwd)" 2>/dev/null || pwd)
-
-  git -C "$canonical" fetch -q origin main 2>/dev/null || true
-  origin_head=$(git -C "$canonical" rev-parse --short origin/main 2>/dev/null || echo '?')
-  can_head=$(git -C "$canonical" rev-parse --short main 2>/dev/null || echo '?')
-
-  _agentstack_info "agentstack status: ${repo_name} (agent session clones)"
-  _agentstack_info "pwd: ${pwd_here}"
-  echo ""
-  _agentstack_status_table_layout "$can_head" "$origin_head"
-  _agentstack_status_format_group_title_row
-  _agentstack_status_format_header_row "#" "agent" "wip" "" "ahead" "behind" "ahead" "behind" "path"
-  _agentstack_status_format_separator_row
-
-  mapfile -t clones < <(agent_session_clones_list "$origin")
-
-  if [[ ${#clones[@]} -eq 0 ]]; then
-    echo "agent session clones: (none)"
-  else
-    i=1
-    for clone in "${clones[@]}"; do
-      _agentstack_status_print_row "$clone" "$pwd_here" "$canonical" \
-        "$(_agentstack_session_agent_kind "$clone")" "$(_agentstack_status_index_display "$i")" unsynced
-      i=$((i + 1))
-    done
-  fi
-
-  echo ""
-  _agentstack_info "1* = primary (newest) agent clone -- #1, the rollover target"
-  _agentstack_info "^ = rolls into #1 on trim/drop (agentstack list shows numeric index for agentstack drop)"
-  _agentstack_info "wip = uncommitted work in clone not yet in canonical (dirty or -)"
-  _agentstack_info "--> (after wip) = has commits on main, ready for agentstack sync"
-  _agentstack_info "1st ahead/behind pair: vs canonical/main @ ${can_head}"
-  _agentstack_info "2nd ahead/behind pair: vs origin/main @ ${origin_head}"
-
-  # agentstack status is read-only. Warn (do not act) when clones hold work not yet in
-  # canonical -- the canonical 'ahead' column above is the per-clone commit count.
-  if [[ ${#unsynced[@]} -gt 0 ]]; then
-    echo ""
-    _agentstack_warn "agentstack status: ${#unsynced[@]} agent session clone(s) have work not synced to canonical:"
-    for clone in "${unsynced[@]}"; do
-      _agentstack_warn "agentstack status:   ${clone}"
-    done
-    _agentstack_warn "agentstack status: run 'agentstack sync' from canonical to land what agents merged into their clone's main"
-  fi
-  return 0
 }
 
 # Human-readable ahead/behind phrase for agentstack info summaries.
@@ -946,7 +718,7 @@ _agentstack_info_dirty_work_paragraph() {
   fi
 }
 
-# agentstack info -- plain-language summary for one session clone (# from agentstack status).
+# agentstack info -- plain-language summary for one session clone (# from agentstack list).
 agentstack_info() {
   local -a _agentstack_argv clones=()
   local index canonical origin repo_name clone agent pwd_here
@@ -961,7 +733,7 @@ agentstack_info() {
 
   _as_cli_parse_global_flags _agentstack_argv "$@" || return 1
   if [[ ${#_agentstack_argv[@]} -ne 1 ]] || ! [[ "${_agentstack_argv[0]}" =~ ^[0-9]+$ ]]; then
-    _agentstack_err "agentstack info: usage: agentstack info <n>  (n from agentstack status)"
+    _agentstack_err "agentstack info: usage: agentstack info <n>  (n from agentstack list)"
     return 1
   fi
   index="${_agentstack_argv[0]}"
@@ -977,7 +749,7 @@ agentstack_info() {
 
   clone=$(_agentstack_session_clone_at_index "$origin" "$index") || {
     mapfile -t clones < <(agent_session_clones_list "$origin")
-    _agentstack_err "agentstack info: invalid index: ${index} (${#clones[@]} session clone(s); see: agentstack status)"
+    _agentstack_err "agentstack info: invalid index: ${index} (${#clones[@]} session clone(s); see: agentstack list)"
     return 1
   }
   clone=$(readlink -f "$clone")
@@ -1067,7 +839,7 @@ _agentstack_session_agent_kind() {
   printf '?'
 }
 
-# 1-based index into agent_session_clones_list (agentstack list/status numbering).
+# 1-based index into agent_session_clones_list (agentstack list numbering).
 _agentstack_session_clone_at_index() {
   local origin="$1" index="$2"
   local -a clones=()
@@ -1093,11 +865,48 @@ _agentstack_drop_rollover_survivor() {
   return 1
 }
 
-# agentstack list -- session clones for the canonical repo at pwd.
+# Names of canonical's remotes, origin first. Skips remotes that point back at
+# canonical itself (local-sync).
+_agentstack_list_remote_names() {
+  local canonical="$1" name url
+  local -a names=()
+  while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    url=$(git -C "$canonical" remote get-url "$name" 2>/dev/null) || continue
+    [[ "$(readlink -f "${url#file://}" 2>/dev/null)" == "$canonical" ]] && continue
+    if [[ "$name" == origin ]]; then
+      names=("$name" "${names[@]}")
+    else
+      names+=("$name")
+    fi
+  done < <(git -C "$canonical" remote)
+  [[ ${#names[@]} -eq 0 ]] || printf '%s\n' "${names[@]}"
+}
+
+# Echo "ahead behind" for $1's HEAD vs commit $2, which only canonical ($3) is
+# sure to have. Borrows canonical's objects, so the clone is neither fetched into
+# nor needs the remote defined.
+_agentstack_list_ahead_behind() {
+  local repo="$1" sha="$2" canonical="$3" objects behind ahead
+  objects=$(git -C "$canonical" rev-parse --path-format=absolute --git-path objects)
+  if [[ -n "$sha" ]] && read -r behind ahead < <(
+    GIT_ALTERNATE_OBJECT_DIRECTORIES="$objects" \
+      git -C "$repo" rev-list --left-right --count "${sha}...HEAD" 2>/dev/null
+  ); then
+    printf '%s %s\n' "$ahead" "$behind"
+    return 0
+  fi
+  printf '? ?\n'
+}
+
+# agentstack list -- session clones for the canonical repo at pwd, compared with
+# canonical main and (--remotes) with main on every remote. Never syncs or pushes.
 agentstack_list() {
-  local -a _agentstack_argv clones=() tlines=()
-  local canonical origin repo_name pwd_here clone
-  local i agent head behind notes disp_path idx_disp title k
+  local -a _agentstack_argv clones=() tlines=() unsynced=()
+  local -a remotes=() remote_shas=() remote_notes=() remote_widths=()
+  local canonical origin repo_name pwd_here clone arg show_remotes=0
+  local i k r agent head ahead behind wip ready notes disp_path idx_disp title
+  local sha note url reasons remote_head="" remote_sep="" remote_cells cell
   local TITLE_W=40
 
   if _agentstack_help_requested "${1:-}"; then
@@ -1106,21 +915,20 @@ agentstack_list() {
   fi
 
   _as_cli_parse_global_flags _agentstack_argv "$@" || return 1
-  if [[ ${#_agentstack_argv[@]} -gt 0 ]]; then
-    _agentstack_err "agentstack list: unexpected argument: ${_agentstack_argv[0]} (run from canonical pwd)"
-    return 1
-  fi
+  for arg in "${_agentstack_argv[@]}"; do
+    case "$arg" in
+      --remotes) show_remotes=1 ;;
+      *)
+        _agentstack_err "agentstack list: unexpected argument: ${arg} (try: agentstack list help)"
+        return 1
+        ;;
+    esac
+  done
 
   canonical=$(_agentstack_resolve_sync_target "") || return 1
   canonical=$(readlink -f "$canonical")
   repo_name=$(basename "$canonical")
-  pwd_here=$(readlink -f "$(pwd)" 2>/dev/null || pwd)
-
-  if [[ "$pwd_here" != "$canonical" ]]; then
-    _agentstack_warn "agentstack list: pwd is not canonical -- listing clones for ${repo_name} anyway"
-    _agentstack_warn "agentstack list:   canonical: ${canonical}"
-    _agentstack_warn "agentstack list:   pwd:       ${pwd_here}"
-  fi
+  pwd_here=$(readlink -f "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")
 
   origin=$(git -C "$canonical" remote get-url origin 2>/dev/null) || {
     _agentstack_err "agentstack list: canonical has no origin remote"
@@ -1128,51 +936,128 @@ agentstack_list() {
   }
 
   _agentstack_info "agentstack list: ${repo_name}"
-  _agentstack_info "canonical: ${canonical}"
+  _agentstack_info "canonical: ${canonical} (main @ $(git -C "$canonical" rev-parse --short main 2>/dev/null || echo '?'))"
+
+  if [[ "$show_remotes" -eq 1 ]]; then
+    mapfile -t remotes < <(_agentstack_list_remote_names "$canonical")
+    for r in "${!remotes[@]}"; do
+      note=""
+      git -C "$canonical" fetch -q "${remotes[r]}" main 2>/dev/null \
+        || note="fetch of main failed"
+      sha=$(git -C "$canonical" rev-parse -q --verify "refs/remotes/${remotes[r]}/main" 2>/dev/null || true)
+      [[ -n "$note" && -n "$sha" ]] && note="${note}; counts are from the last fetch"
+      remote_shas[r]="$sha"
+      remote_notes[r]="$note"
+      k=${#remotes[r]}
+      [[ "$k" -ge 9 ]] || k=9
+      remote_widths[r]=$k
+      printf -v cell '  %-*s' "$k" "${remotes[r]}"
+      remote_head+="$cell"
+      printf -v cell '  %-*s' "$k" "---------"
+      remote_sep+="$cell"
+    done
+  fi
 
   mapfile -t clones < <(agent_session_clones_list "$origin")
 
+  echo ""
   if [[ ${#clones[@]} -eq 0 ]]; then
     echo "session clones: (none)"
     _agentstack_info "parent dirs: ${AGENT_SESSION_CLONE_PARENT}"
-    return 0
+  else
+    printf "%-3s %-7s %-${TITLE_W}s %-9s %-5s %-3s %6s %6s%s  %s\n" \
+      "#" "agent" "title" "HEAD" "wip" "" "ahead" "behind" "$remote_head" "path"
+    printf "%-3s %-7s %-${TITLE_W}s %-9s %-5s %-3s %6s %6s%s  %s\n" \
+      "---" "-------" "-----" "---------" "-----" "---" "------" "------" "$remote_sep" "----"
   fi
-
-  echo ""
-  printf "%-3s %-7s %-${TITLE_W}s %-9s %6s  %s\n" "#" "agent" "title" "HEAD" "behind" "path"
-  printf "%-3s %-7s %-${TITLE_W}s %-9s %6s  %s\n" "---" "-------" "-----" "---------" "------" "----"
 
   i=1
   for clone in "${clones[@]}"; do
     agent=$(_agentstack_session_agent_kind "$clone")
     head=$(git -C "$clone" rev-parse --short HEAD 2>/dev/null || echo '?')
-    behind=$(_agentstack_clone_behind_canonical "$clone" "$canonical")
+    read -r ahead behind < <(_agentstack_clone_canonical_ahead_behind "$clone" "$canonical")
+    disp_path=$(_agentstack_display_path "$clone")
+    wip="-"
+    if _agentstack_clone_has_dirty_worktree "$clone"; then wip="dirty"; fi
     notes=""
-    if _agentstack_clone_has_dirty_worktree "$clone"; then notes=" dirty"; fi
-    if [[ "$clone" == "$pwd_here" ]]; then notes="${notes} pwd"; fi
-    disp_path=$(_agentstack_status_display_path "$clone")
+    if [[ "$clone" == "$pwd_here" ]]; then notes="  (pwd)"; fi
     # Numeric index for agentstack drop / agentstack info; mark the primary (newest) clone 1*.
     idx_disp="$i"
     [[ "$i" -eq 1 ]] && idx_disp="1*"
+
+    ready=""
+    reasons=""
+    if [[ "$ahead" =~ ^[1-9] ]]; then
+      reasons="${ahead} commit(s) ahead of canonical"
+      [[ "$(git -C "$clone" branch --show-current)" == main ]] && ready="-->"
+    fi
+    [[ "$wip" == dirty ]] && reasons+="${reasons:+, }uncommitted work"
+    [[ -n "$reasons" ]] && unsynced+=("#${i} ${disp_path}  (${reasons})")
+
+    remote_cells=""
+    for r in "${!remotes[@]}"; do
+      read -r k arg < <(_agentstack_list_ahead_behind "$clone" "${remote_shas[r]}" "$canonical")
+      printf -v cell '  %-*s' "${remote_widths[r]}" "+${k}/-${arg}"
+      remote_cells+="$cell"
+    done
 
     # Full title word-wrapped to the title column: first segment on the row, the
     # rest on continuation lines indented under the title column (3+1+7+1 = 12).
     title=$(_agentstack_session_title "$clone" "$agent" || true)
     tlines=()
     mapfile -t tlines < <(printf '%s\n' "$title" | fold -s -w "$TITLE_W" | sed 's/[[:space:]]*$//')
-    printf "%-3s %-7s %-${TITLE_W}s %-9s %6s  %s%s\n" \
-      "$idx_disp" "$agent" "${tlines[0]:-}" "$head" "$behind" "$disp_path" "$notes"
+    printf "%-3s %-7s %-${TITLE_W}s %-9s %-5s %-3s %6s %6s%s  %s%s\n" \
+      "$idx_disp" "$agent" "${tlines[0]:-}" "$head" "$wip" "$ready" "$ahead" "$behind" \
+      "$remote_cells" "$disp_path" "$notes"
     for ((k = 1; k < ${#tlines[@]}; k++)); do
       printf '%-3s %-7s %s\n' "" "" "${tlines[k]}"
     done
     i=$((i + 1))
   done
 
+  if [[ "$show_remotes" -eq 1 ]]; then
+    echo ""
+    echo "canonical main vs remotes:"
+    printf '%-15s %-9s %6s %6s  %s\n' "remote" "main" "ahead" "behind" "url"
+    printf '%-15s %-9s %6s %6s  %s\n' "------" "---------" "------" "------" "---"
+    for r in "${!remotes[@]}"; do
+      sha="${remote_shas[r]}"
+      ahead='?' behind='?' head='?'
+      if [[ -n "$sha" ]]; then
+        head=$(git -C "$canonical" rev-parse --short "$sha")
+        read -r behind ahead < <(git -C "$canonical" rev-list --left-right --count "${sha}...main" 2>/dev/null) \
+          || { ahead='?'; behind='?'; }
+      fi
+      # Never print credentials embedded in a remote URL (docs/security.md).
+      url=$(git -C "$canonical" remote get-url "${remotes[r]}" | sed -E 's#://[^/@]*@#://#')
+      note="${remote_notes[r]}"
+      printf '%-15s %-9s %6s %6s  %s%s\n' "${remotes[r]}" "$head" "$ahead" "$behind" \
+        "$url" "${note:+  (${note})}"
+    done
+  fi
+
   echo ""
-  _agentstack_info "1* = primary (newest) clone; index (1,2,3,...) is the agentstack drop / agentstack info arg"
-  _agentstack_info "title = latest agent session title (grok summary / claude ai-title); full history: agentstack info <n>"
-  _agentstack_info "behind = commits on canonical main not in this clone"
-  _agentstack_info "see also: agentstack status (vs origin/main)"
+  if [[ ${#clones[@]} -gt 0 ]]; then
+    _agentstack_info "1* = primary (newest) clone; index (1,2,3,...) is the agentstack drop / agentstack info arg"
+    _agentstack_info "title = latest agent session title; full history: agentstack info <n>"
+    _agentstack_info "wip = dirty when the clone has uncommitted work; --> = commits on main, ready for agentstack sync"
+    _agentstack_info "ahead / behind = commits vs canonical main"
+  fi
+  if [[ "$show_remotes" -eq 1 ]]; then
+    [[ ${#clones[@]} -eq 0 ]] \
+      || _agentstack_info "remote columns = +ahead/-behind vs main on that remote"
+  else
+    _agentstack_info "add --remotes to compare with origin and other remotes (fetches)"
+  fi
+
+  if [[ ${#unsynced[@]} -gt 0 ]]; then
+    echo ""
+    _agentstack_warn "agentstack list: ${#unsynced[@]} session clone(s) have work not synced to canonical:"
+    for clone in "${unsynced[@]}"; do
+      _agentstack_warn "agentstack list:   ${clone}"
+    done
+    _agentstack_warn "agentstack list: run 'agentstack sync' from canonical to land what agents merged into their clone's main"
+  fi
   return 0
 }
 

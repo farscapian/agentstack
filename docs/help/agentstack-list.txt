@@ -1,10 +1,31 @@
-agentstack list -- session clones for the canonical repo (pwd)
+agentstack list -- session clones and how they compare with canonical
 
-Run from the canonical local repo. Discovers clones by git origin URL under
-AGENT_SESSION_CLONE_PARENT (not by folder name).
+Run from the canonical local repo or a session clone. Discovers clones by git
+origin URL under AGENT_SESSION_CLONE_PARENT (not by folder name). Never syncs or
+pushes; run 'agentstack sync' yourself to land agent work.
 
 Usage:
-  agentstack list
+  agentstack list              # compare with canonical main (no network access)
+  agentstack list --remotes    # also fetch and compare with every remote
+
+Options:
+  --remotes   Add a column per remote defined on canonical (origin and any others)
+              and a table of canonical main vs each remote's main. If a fetch
+              fails, the counts come from the last successful one (? if none).
+
+Columns:
+  #         index for agentstack drop / agentstack info; 1* = primary (newest) clone
+  agent     grok / claude
+  title     latest agent session title (full history: agentstack info <n>)
+  HEAD      short SHA of the clone's HEAD
+  wip       dirty = uncommitted work, - = clean
+  -->       commits on the clone's main, ready for agentstack sync
+  ahead     commits in this clone not on canonical main
+  behind    commits on canonical main not in this clone
+  <remote>  +ahead/-behind vs main on that remote (--remotes only)
+  path      session clone directory (~ shortens $HOME)
+
+A warning after the table names each clone with work not yet in canonical.
 
 Help:
   agentstack list help

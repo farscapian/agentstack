@@ -1,7 +1,7 @@
 agentstack info -- plain-language summary for one agent session clone
 
 Pwd-oriented: cd to the canonical repo or a session clone, then run agentstack info with
-the session index from agentstack status (# column, newest = 1).
+the session index from agentstack list (# column, newest = 1).
 
 Prints one or two short paragraphs to stdout (no [INFO] tags): session identity,
 sync position vs canonical and origin/main, and when relevant a summary of
@@ -17,7 +17,7 @@ Usage:
   agentstack info <n>
 
 Examples:
-  agentstack status
+  agentstack list
   agentstack info 2
 
 Help:

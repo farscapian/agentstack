@@ -75,9 +75,8 @@ Entry point: [`agentstack.sh`](agentstack.sh). After [`scripts/install-shell-ali
 | `agentstack new [BRANCH]` | Create the shared agent clone; with BRANCH, a session worktree on that branch (`--grok`/`--claude`) |
 | `agentstack adopt [PATH]` | Make an agent-created worktree agentstack-aware (write env + align); `--grok`/`--claude` force the agent |
 | `agentstack discover [--adopt]` | List agent worktrees for this repo + adopt status; `--adopt` provisions unadopted ones |
-| `agentstack list` | List session worktrees for this project (by origin URL) |
-| `agentstack status` | Ahead/behind `origin/main` for canonical and each session clone |
-| `agentstack info <n>` | Plain-language summary for session #n (from `agentstack status`; includes dirty-work analysis) |
+| `agentstack list [--remotes]` | List session worktrees with uncommitted work and ahead/behind vs canonical; `--remotes` adds `origin` and every other remote |
+| `agentstack info <n>` | Plain-language summary for session #n (from `agentstack list`; includes dirty-work analysis) |
 
 | `agentstack drop` | Archive all session clones except #1 (collapse into one) |
 | `agentstack drop <n>` | Archive and remove session clone #n (index from `agentstack list`) |

@@ -58,7 +58,6 @@ cmd_info()     { agentstack_info "$@"; }
 cmd_list()     { agentstack_list "$@"; }
 cmd_new()      { agentstack_new "$@"; }
 cmd_publish()  { agentstack_publish "$@"; }
-cmd_status()   { agentstack_status "$@"; }
 cmd_sync()     { agentstack_sync "$@"; }
 
 cmd_up() {
@@ -108,7 +107,10 @@ main() {
     list)     cmd_list "$@" ;;
     new)      cmd_new "$@" ;;
     publish)  cmd_publish "$@" ;;
-    status)   cmd_status "$@" ;;
+    status)
+      _agentstack_err "agentstack status has been merged: use 'agentstack list' (add --remotes for origin and other remotes)"
+      return 1
+      ;;
     sync)     cmd_sync "$@" ;;
     up)       cmd_up "$@" ;;
     -f|--force|--stashes)

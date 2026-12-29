@@ -37,9 +37,9 @@ agentstack discover --adopt  # adopt every unadopted worktree found
 agentstack drop            # archive all session clones except #1 (collapse into one)
 agentstack drop <n>        # archive and remove session clone #n (see agentstack list)
 agentstack drop <src>      # from consumer clone: copy generic work upstream
-agentstack status          # ahead/behind origin/main for canonical and session clones
-agentstack info <n>        # plain-language summary for session #n (from agentstack status)
-agentstack list            # session clones for canonical pwd (by origin URL)
+agentstack info <n>        # plain-language summary for session #n (from agentstack list)
+agentstack list            # session clones: wip, ahead/behind canonical
+agentstack list --remotes  # also compare with origin and every other remote
 agentstack up              # git push origin main from canonical (no handoff)
 agentstack up --sync       # agentstack sync, then git push origin main
 agentstack up --sync -f    # as agentstack sync -f, then push
@@ -75,7 +75,7 @@ session clone (ahead/behind canonical), and which clone is selected.
 
 **`--stashes`** -- opt in to canonical stash prompts during handoff. Works with `agentstack sync` and `agentstack up --sync` (e.g. `agentstack sync --stashes`, `agentstack up --sync --stashes`, `agentstack sync -f --stashes`). Requires `--sync` on `agentstack up`.
 
-**`--session-clone=<n>`** -- make session clone `#n` (numbered as in `agentstack list` / `agentstack status`) win over canonical. Use it when history was rewritten in the clone on purpose, e.g. commits squashed after they were already synced. Plain `agentstack sync` treats canonical as authoritative and would rebase the clone back onto the old commits.
+**`--session-clone=<n>`** -- make session clone `#n` (numbered as in `agentstack list`) win over canonical. Use it when history was rewritten in the clone on purpose, e.g. commits squashed after they were already synced. Plain `agentstack sync` treats canonical as authoritative and would rebase the clone back onto the old commits.
 
 - Unpublished canonical commits that the clone lacks are **removed** from canonical `main`. Commits already on `origin/main` are never removed: it refuses if the clone does not contain them.
 - It lists the commits removed and added plus the file changes, then prompts (default no). Without a tty it aborts.
@@ -110,8 +110,8 @@ Session clones are matched by `origin` URL so repos cannot cross-contaminate. Ha
 `agentstack sync`, `agentstack up`, `agentstack publish`, and `agentstack adopt` refuse to run with pwd inside an agent
 session clone (anything under `AGENT_SESSION_CLONE_PARENT`) -- these are human-only
 commands, run from the canonical local repo. `agentstack up trim` is exempt (see
-[agentstack up trim](#agentstack-up-trim-consolidate-and-prune)); read-only commands (`status`, `info`,
-`list`, `discover`, `drop`) also work from a session clone.
+[agentstack up trim](#agentstack-up-trim-consolidate-and-prune)); read-only commands (`list`, `info`,
+`discover`, `drop`) also work from a session clone.
 
 `agentstack sync` refuses to run while long-running tools are active on the canonical local repo (local-sync updates its working tree via `receive.denyCurrentBranch = updateInstead`).
 
@@ -180,17 +180,37 @@ agentstack itself never reads a consumer's `.agentstack.env`. `agentstack publis
 ## agentstack list (session clones)
 
 Lists every agent session clone for the project, discovered by **git origin URL**
-(not folder name). Run from the **canonical** repo:
+(not folder name), and shows how each one compares with canonical. Run from the
+canonical repo or any session clone. It never local-syncs or pushes; run
+`agentstack sync` yourself to land agent work.
 
 ```bash
-agentstack list
+agentstack list              # vs canonical main; no network access
+agentstack list --remotes    # also fetch and compare with every remote
 ```
 
-Shows agent kind (`grok` / `claude` from `.git/agentstack-session-agent`), `HEAD`,
-commits **behind canonical**, and path (`~` shortens `$HOME`). Newest clone first;
-the primary (newest) clone is marked **`1*`**, and the numeric index (`1`, `2`,
-`3`, ...) is the argument for `agentstack drop` / `agentstack info`. Use `agentstack status` for
-ahead/behind counts vs `origin/main`.
+Newest clone first (newest commit; ties break by newest session).
+
+| Column | Meaning |
+|--------|---------|
+| **#** | Argument for `agentstack drop` / `agentstack info`; `1*` = primary (newest) clone, the rollover target |
+| **agent** | `grok` / `claude` from `.git/agentstack-session-agent` |
+| **title** | Agent session title (see [Session titles](#session-titles-agentstack-list)) |
+| **HEAD** | Short SHA of the clone's `HEAD` |
+| **wip** | `dirty` when the clone has uncommitted work, else `-` |
+| **-->** (after wip) | The clone has commits on `main`, ready for `agentstack sync` |
+| **ahead / behind** | Commits vs canonical `main` |
+| **one per remote** | With `--remotes`: `+ahead/-behind` vs `main` on that remote |
+| **path** | Clone directory (`~` shortens `$HOME`) |
+
+A warning after the table names each clone with work not yet in canonical.
+
+`--remotes` covers `origin` plus every other remote defined on canonical, except
+one that points back at canonical itself (`local-sync`). It also prints a table of
+canonical `main` vs each remote's `main`. If a fetch fails, the row says so and the
+counts come from the last successful fetch (`?` when there was none).
+
+`agentstack status` was merged into this command and now only prints a pointer to it.
 
 ## agentstack sync all (align clones to canonical)
 
@@ -215,46 +235,16 @@ without re-running `init_*_session.sh` (which hard-resets). See also
 [Re-align before committing](workflow.md#re-align-before-committing-mandatory) for
 per-clone fast-forward during a session.
 
-## agentstack status (agent session clones)
-
-`agentstack status` lists **agent session clones only** (newest commit on `main` first;
-ties — e.g. all clones aligned to the same canonical HEAD — break by newest session) — not canonical.
-Each row shows ahead/behind vs **canonical/main**, then vs **`origin/main`**. Reference
-SHAs appear in the table group-title row (`canonical (SHA) --> origin/main (SHA)`).
-Session **#1** shows **`-->`** after **wip** (local-sync handoff to canonical). Run from
-the canonical repo or any session clone (pwd-oriented).
-
-`agentstack status` is **read-only** -- it never local-syncs. Run `agentstack sync` yourself when
-you want to land agent work to canonical before reporting.
-
-```bash
-agentstack status
-```
-
-| Column | Meaning |
-|--------|---------|
-| **#** | `1*` = primary (newest) clone, the rollover target; `^` = rolls into #1 on trim/drop (`agentstack list` has numeric index for `agentstack drop`) |
-| **agent** | `grok` / `claude` from `.git/agentstack-session-agent` |
-| **wip** | Uncommitted work not yet in canonical: `-` (clean) or `dirty` |
-| **-->** (after wip) | Session **#1** local-syncs to canonical (`agentstack sync` handoff); blank on other rows |
-| **canonical** (group title) | First ahead/behind pair vs canonical/main |
-| **ahead / behind** | Under **canonical** — vs canonical/main (ref in INFO line) |
-| **origin/main** (group title) | Second ahead/behind pair vs `origin/main` (SHA in group-title row) |
-| **ahead / behind** | Under **origin/main** — vs `origin/main` |
-| **path** | Clone directory (`~` shortens `$HOME`) |
-
-Example: a clone at **1 ahead** of canonical has one commit waiting for `agentstack up`.
-
 ## agentstack info (session summary)
 
 `agentstack info <n>` prints a short plain-language summary (1-2 paragraphs, no `[INFO]` tags) for
-session clone **`n`** -- same index as the `#` column in `agentstack status`. Paragraph one covers
+session clone **`n`** -- same index as the `#` column in `agentstack list`. Paragraph one covers
 agent kind, init time, HEAD, sync position vs canonical and `origin/main`, and whether the
 worktree is clean. Paragraph two appears when needed: commit subjects not yet in canonical,
 and/or a dirty-work analysis (file counts, diff size, largest edited paths).
 
 ```bash
-agentstack status
+agentstack list
 agentstack info 2
 ```
 
@@ -268,8 +258,7 @@ agentstack info 2
   the agent's claude session edits its worktree by absolute path, so the match is exact).
 
 The full title is shown, word-wrapped onto continuation lines (indented under the
-title column) when it is longer than the column. `agentstack status` does **not** show
-the title -- use `agentstack list` for titles. Note the claude `ai-title` is generated by
+title column) when it is longer than the column. Note the claude `ai-title` is generated by
 Claude Code and refreshes only periodically, so it can lag the latest work.
 
 ## agentstack drop (archive session clones)
@@ -311,7 +300,7 @@ into agentstack (see `docs/help/agentstack-drop.txt`).
 The functions and aliases live in the tracked canonical file
 [`scripts/lib/agentstack-aliases.sh`](../scripts/lib/agentstack-aliases.sh) -- `_agentstack_*` helpers and command
 functions (`agentstack_up`, `agentstack_up_trim`, `agentstack_publish`, `agentstack_adopt`,
-`agentstack_discover`, `agentstack_status`, `agentstack_info`, `agentstack_list`, `agentstack_sync`, `agentstack_sync_all`,
+`agentstack_discover`, `agentstack_info`, `agentstack_list`, `agentstack_sync`, `agentstack_sync_all`,
 `agentstack_drop`).
 [`agentstack.sh`](../agentstack.sh) at the repo root is the entrypoint: it parses global flags and
 dispatches each subcommand to a `cmd_<name>` function. `setup.sh` only installs the shell wrapper.

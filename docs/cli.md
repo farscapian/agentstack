@@ -35,7 +35,7 @@ Examples:
 agentstack sync -v
 agentstack up --timestamp
 agentstack sync --log-id=handoff-20260626
-agentstack -v status                 # same as: agentstack status -v
+agentstack -v list                   # same as: agentstack list -v
 ```
 
 ## Log files

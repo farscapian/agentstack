@@ -17,7 +17,7 @@ Refuses clones with an active grok/claude session (quit the session first).
 
 2) Archive and remove session clone #n (canonical pwd)
 
-Index matches agentstack list / agentstack status (# column, newest clone = 1). Archives to a
+Index matches agentstack list (# column, newest clone = 1). Archives to a
 verified .tar.gz first (HARD RULE), then removes the clone directory. Dirty work
 rolls into another session clone when one exists. For an 'agentstack new' session,
 its branch is deleted too. The shared clone itself is refused while any worktree

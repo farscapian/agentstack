@@ -2,7 +2,7 @@
 # session-clones.sh -- single source for agent session worktree discovery.
 #
 # All agentstack commands that need session worktrees MUST call agent_session_clones_list().
-# Same function, same order everywhere (newest HEAD commit first; agentstack status #1).
+# Same function, same order everywhere (newest HEAD commit first; agentstack list #1).
 # Worktrees are matched by git origin URL under AGENT_SESSION_CLONE_PARENT (any depth
 # up to 6 path segments below each parent; no directory-naming scheme assumed).
 #
@@ -164,7 +164,7 @@ _agent_session_clone_sort_key() {
 # Full clones and linked git worktrees; not nested .agentstack submodules. A shared
 # clone is listed last: agents work in its worktrees, so it is never the primary (#1).
 # Ties on commit time (e.g. all aligned to the same canonical HEAD) break by newest
-# session, so agentstack status #1 is the active/most-recent worktree.
+# session, so agentstack list #1 is the active/most-recent worktree.
 agent_session_clones_list() {
   local want="$1" parents base candidate got gitref
   declare -A seen=()

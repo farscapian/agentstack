@@ -568,7 +568,7 @@ commit mid-session work by hand (or re-run align) until an equivalent exists.
 Session-clone directories are **archived, not deleted outright**. Use:
 
 - `agentstack drop` -- archive every session clone except #1 (collapse into one; run from canonical)
-- `agentstack drop <n>` -- archive one clone by index from `agentstack list` / `agentstack status`
+- `agentstack drop <n>` -- archive one clone by index from `agentstack list`
 - `agentstack up trim` -- batch consolidate + archive stale clones (typical; run from canonical)
 
 Both call the same archive path: tarball under `AGENTSTACK_CLONE_ARCHIVE_DIR` (default
@@ -589,8 +589,8 @@ From the **canonical** repo:
 agentstack list
 ```
 
-`agentstack` discovers clones by origin URL, not folder name. For ahead/behind vs GitHub, use
-`agentstack status`.
+`agentstack` discovers clones by origin URL, not folder name. For ahead/behind vs GitHub and
+any other remote, use `agentstack list --remotes`.
 
 Or list the agent worktree roots directly:
 

@@ -13,8 +13,7 @@ Structure and naming rules: [docs/cli-help.md](../cli-help.md).
 - **agentstack-new.txt** -- create the shared clone and session branches
 - **agentstack-adopt.txt** -- make an agent-created worktree agentstack-aware
 - **agentstack-discover.txt** -- list agent worktrees + adopt status
-- **agentstack-list.txt** -- list session worktrees
-- **agentstack-status.txt** -- ahead/behind report
+- **agentstack-list.txt** -- session worktrees, ahead/behind report (`--remotes`)
 - **agentstack-info.txt** -- plain-language session summary by index
 - **agentstack-drop.txt** -- collapse to one clone, archive by index, or copy work upstream
 - **agentstack-up.txt** -- handoff + push origin main

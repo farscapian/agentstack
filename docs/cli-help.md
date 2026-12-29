@@ -24,7 +24,6 @@ How `agentstack` structures terminal help. Help text lives in
 | `docs/help/agentstack-adopt.txt` | `agentstack adopt help`, `agentstack help adopt` |
 | `docs/help/agentstack-discover.txt` | `agentstack discover help`, `agentstack help discover` |
 | `docs/help/agentstack-list.txt` | `agentstack list help`, `agentstack help list` |
-| `docs/help/agentstack-status.txt` | `agentstack status help`, `agentstack help status` |
 | `docs/help/agentstack-info.txt` | `agentstack info help`, `agentstack help info` |
 | `docs/help/agentstack-drop.txt` | `agentstack drop help`, `agentstack help drop` (collapse all, clone #n, upstream copy) |
 | `docs/help/agentstack-up.txt` | `agentstack up help`, `agentstack help up` |

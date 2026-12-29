@@ -87,10 +87,10 @@ All `agentstack` commands that list session clones MUST call
 
 ```bash
 origin=$(git -C "$canonical" remote get-url origin)
-agent_session_clones_list "$origin"   # newest HEAD commit first; agentstack status #1 = first line
+agent_session_clones_list "$origin"   # newest HEAD commit first; agentstack list #1 = first line
 ```
 
-`agentstack sync`, `agentstack status`, `agentstack list`, handoff pick, and trim all call this same function
+`agentstack sync`, `agentstack list`, handoff pick, and trim all call this same function
 with the same sort order. Do not add alternate discovery or sort paths per command.
 
 `agentstack new` creates a shared clone in `~/.agentstack/clones` and session worktrees of
