@@ -5,7 +5,8 @@ canonical repo first). Auto-syncs session clones behind canonical (before and
 after handoff), checks canonical vs origin/main, picks the session clone
 farthest ahead of canonical, and pushes its main to local-sync. Only main is
 handed off: branches that agents have not merged into it are listed, not landed. Exits cleanly when
-nothing is ahead of canonical.
+nothing is ahead of canonical. Prints one status line plus the commits that
+landed; git push output is shown only if the push fails.
 
 Usage:
   agentstack sync

@@ -1201,45 +1201,38 @@ agentstack_sync() {
   _agentstack_push "$sync_target" "$_AGENTSTACK_PARSE_FORCE" "$_AGENTSTACK_PARSE_STASHES"
 }
 
-_agentstack_print_handoff_report() {
-  local sync_target="$1" origin_target="$2" repo_name="$3" selected="${4:-}"
-  local pwd_here clone head ahead behind sel
-  local -a clones=()
-
-  sync_target=$(readlink -f "$sync_target")
-  pwd_here=$(readlink -f "$(pwd)" 2>/dev/null || pwd)
-
-  echo "agentstack: pwd: ${pwd_here}"
-  echo "agentstack: canonical (${repo_name}): ${sync_target}"
-  if [[ "$pwd_here" == "$sync_target" ]]; then
-    echo "pwd (${pwd_here}) is canonical"
-  fi
-
-  while IFS= read -r clone; do
-    [[ -n "$clone" ]] || continue
-    clones+=("$(readlink -f "$clone")")
-  done < <(agent_session_clones_list "$origin_target")
-
-  echo "agentstack: session clones (${#clones[@]}):"
-  if [[ "${#clones[@]}" -eq 0 ]]; then
-    echo "agentstack:   (none)"
-    return 0
-  fi
-
-  for clone in "${clones[@]}"; do
-    head=$(git -C "$clone" log -1 --oneline 2>/dev/null \
-      || echo "(no commits)")
-    ahead=$(_agentstack_clone_ahead_of_canonical "$clone" "$sync_target")
-    behind=$(_agentstack_clone_behind_canonical "$clone" "$sync_target")
-    sel=""
-    [[ -n "$selected" && "$clone" == "$(readlink -f "$selected")" ]] \
-      && sel="  [selected for handoff]"
-    printf 'agentstack:   %s%s\n' "$clone" "$sel"
-    printf 'agentstack:     HEAD %s  ahead canonical: %s  behind canonical: %s commit(s)\n' \
-      "$head" "$ahead" "$behind"
-  done
+# Push quietly: git's output is shown only when the push fails.
+_agentstack_push_quiet() {
+  local repo="$1" out
+  shift
+  out=$(git -C "$repo" push "$@" 2>&1) && return 0
+  printf '%s\n' "$out" >&2
+  return 1
 }
 
+# Only one clone is handed off per sync. Name any other whose main is also ahead.
+_agentstack_warn_other_clones_ahead() {
+  local canonical="$1" origin="$2" selected="$3" clone ahead
+  while IFS= read -r clone; do
+    [[ -n "$clone" && "$clone" != "$selected" ]] || continue
+    # Other branches are reported by _agentstack_warn_unmerged_branches.
+    [[ "$(git -C "$clone" branch --show-current)" == main ]] || continue
+    ahead=$(_agentstack_clone_ahead_of_canonical "$clone" "$canonical")
+    [[ "$ahead" == 0 || "$ahead" == '?' ]] && continue
+    _agentstack_warn "agentstack: not included: ${ahead} commit(s) in $(_agentstack_display_path "$clone") (run agentstack sync again)"
+  done < <(agent_session_clones_list "$origin")
+}
+
+# One status line for a finished handoff, then the commits that landed.
+_agentstack_print_handoff_result() {
+  local clone="$1" canonical="$2" old_main="$3" count max=10
+  count=$(git -C "$canonical" rev-list --count "${old_main}..main")
+  _agentstack_ok "agentstack: ${count} commit(s) $(_agentstack_display_path "$clone") -> $(_agentstack_display_path "$canonical")"
+  git -C "$canonical" --no-pager log --format='  %h %s' -n "$max" "${old_main}..main"
+  if [[ "$count" -gt "$max" ]]; then
+    echo "  ... and $((count - max)) more"
+  fi
+}
 
 # --- agentstack handoff reconcile + canonical WIP ---
 
@@ -1495,7 +1488,7 @@ _agentstack_sync_clone_behind_canonical() {
   behind=$(_agentstack_clone_behind_canonical "$clone" "$canonical")
   [[ "$behind" == 0 || "$behind" == '?' ]] && return 0
 
-  _agentstack_info "agentstack: auto-syncing session clone (${behind} behind canonical): ${clone}"
+  _agentstack_info "agentstack: aligning session clone (${behind} behind canonical): $(_agentstack_display_path "$clone")"
   if _agentstack_clone_has_dirty_worktree "$clone"; then
     _agentstack_info "agentstack: auto-committing dirty work before sync..."
     "${script_dir}/auto-commit-session-work.sh" "$clone" || true
@@ -1606,8 +1599,7 @@ _agentstack_handoff_reconcile_clone() {
     return 0
   fi
   if [[ "$behind" -gt 0 && "$ahead" == 0 ]]; then
-    _agentstack_info "agentstack: session clone behind canonical -- fast-forwarding to local-sync/main"
-    git -C "$clone" merge --ff-only local-sync/main \
+    git -C "$clone" merge -q --ff-only local-sync/main \
       || { _agentstack_handoff_reconcile_pop_stash "$clone" "$stashed"; _agentstack_err "agentstack: ff-only merge failed"; return 1; }
     # merge/rebase advances the index but does not recurse into submodules; realign
     # the .agentstack checkout so a bump does not linger as a "modified"
@@ -1616,7 +1608,6 @@ _agentstack_handoff_reconcile_clone() {
     _agentstack_handoff_reconcile_pop_stash "$clone" "$stashed"
     return 0
   fi
-  _agentstack_info "agentstack: session clone diverged from canonical -- rebasing onto local-sync/main (canonical wins)"
   branch=$(git -C "$clone" branch --show-current 2>/dev/null || echo main)
   # A pure reword of an already-synced commit is patch-identical and git rebase
   # drops it silently -- the clone realigns to canonical (canonical's message
@@ -1624,7 +1615,7 @@ _agentstack_handoff_reconcile_clone() {
   # canonical already has AND changed its content. Canonical is authoritative, so
   # do not force the clone's version onto it: abort (clone left clean, commits
   # intact) and have the agent re-apply only net-new work on top of canonical.
-  if ! git -C "$clone" rebase local-sync/main; then
+  if ! git -C "$clone" rebase -q local-sync/main; then
     git -C "$clone" rebase --abort 2>/dev/null || true
     _agentstack_handoff_reconcile_pop_stash "$clone" "$stashed"
     _agentstack_err "agentstack: clone rewrote a commit already in canonical; canonical is authoritative."
@@ -1692,7 +1683,7 @@ _agentstack_move_stale_clone_main() {
 _agentstack_push() {
   local sync_target="$1"
   local force="${2:-0}" handle_stashes="${3:-0}"
-  local origin_target best_dir="" commit repo_name ahead pushed=0
+  local origin_target best_dir="" old_main repo_name ahead pushed=0
 
   sync_target=$(readlink -f "$sync_target")
   [[ -d "${sync_target}/.git" ]] || {
@@ -1730,20 +1721,17 @@ _agentstack_push() {
   _agentstack_handoff_preflight "$best_dir" "$sync_target" || return 1
 
   ahead=$(_agentstack_clone_ahead_of_canonical "$best_dir" "$sync_target")
-  _agentstack_print_handoff_report "$sync_target" "$origin_target" "$repo_name" "$best_dir"
 
   if [[ "$ahead" == 0 ]]; then
-    _agentstack_info "agentstack: nothing to handoff (no session clone ahead of canonical)"
+    _agentstack_info "agentstack: nothing to hand off -- no session clone is ahead of $(_agentstack_display_path "$sync_target")"
     return 0
   fi
 
   _agentstack_ensure_local_sync_remote "$best_dir" "$sync_target"
 
-  commit=$(git -C "$best_dir" log -1 --oneline)
-  echo "agentstack: ${commit}"
-  echo "agentstack: ${best_dir} -> ${sync_target}"
-  git -C "$best_dir" push local-sync main \
-    || { _agentstack_err "agentstack: push to canonical failed -- canonical unchanged"; return 1; }
+  old_main=$(git -C "$sync_target" rev-parse main) || return 1
+  _agentstack_push_quiet "$best_dir" local-sync main \
+    || { _agentstack_err "agentstack: push to canonical failed -- canonical unchanged (from ${best_dir})"; return 1; }
   pushed=1
 
   # The push lands in canonical's checked-out main via receive.denyCurrentBranch=
@@ -1756,6 +1744,9 @@ _agentstack_push() {
   git -C "$sync_target" submodule update --recursive >/dev/null 2>&1 || true
 
   date +%s > "${sync_target}/.git/agentstack-ask-last"
+
+  _agentstack_print_handoff_result "$best_dir" "$sync_target" "$old_main"
+  _agentstack_warn_other_clones_ahead "$sync_target" "$origin_target" "$best_dir"
 
   # Handoff advances canonical; other session clones may now be behind.
   if [[ "$pushed" == 1 ]]; then
@@ -1909,7 +1900,7 @@ _agentstack_replace_from_clone() {
     || { _agentstack_err "agentstack: could not create backup branch ${backup}"; return 1; }
 
   # The lease rejects the push if canonical main moved while the prompt was open.
-  if ! git -C "$clone" push --force-with-lease="main:${old_main}" local-sync "${new_main}:refs/heads/main"; then
+  if ! _agentstack_push_quiet "$clone" --force-with-lease="main:${old_main}" local-sync "${new_main}:refs/heads/main"; then
     git -C "$canonical" branch -q -D "$backup" || true
     _agentstack_err "agentstack: push to canonical failed -- canonical unchanged"
     return 1
