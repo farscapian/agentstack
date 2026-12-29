@@ -452,7 +452,7 @@ _agentstack_status_wip_column() {
 }
 
 # Column layout: # agent wip [-->] | canonical ahead/behind | origin ahead/behind | path
-# --> (after wip): session #1 local-syncs to canonical (data only on row 1).
+# --> (after wip): the clone has commits on main for agentstack sync to hand off.
 # Group title row shows canonical (SHA) --> origin/main (SHA); ahead columns align
 # under those words (gap computed from label widths).
 _AGENTSTACK_STATUS_PREFIX_W=27
@@ -691,8 +691,7 @@ _agentstack_status_print_row() {
   read -r can_ahead can_behind < <(_agentstack_clone_canonical_ahead_behind "$path" "$canonical")
   wip=$(_agentstack_status_wip_column "$path")
   sync_col=""
-  # idx is the display string from _agentstack_status_index_display: "1*" = primary (#1).
-  [[ "$idx" == "1*" ]] && sync_col="-->"
+  [[ "$can_ahead" =~ ^[1-9] && "$(git -C "$path" branch --show-current)" == main ]] && sync_col="-->"
   notes=$(_agentstack_status_notes "$path" "$pwd_here")
   disp_path=$(_agentstack_status_display_path "$path")
 
@@ -774,7 +773,7 @@ agentstack_status() {
   _agentstack_info "1* = primary (newest) agent clone -- #1, the rollover target"
   _agentstack_info "^ = rolls into #1 on trim/drop (agentstack list shows numeric index for agentstack drop)"
   _agentstack_info "wip = uncommitted work in clone not yet in canonical (dirty or -)"
-  _agentstack_info "--> (after wip) = session #1 local-syncs to canonical (agentstack sync handoff)"
+  _agentstack_info "--> (after wip) = has commits on main, ready for agentstack sync"
   _agentstack_info "1st ahead/behind pair: vs canonical/main @ ${can_head}"
   _agentstack_info "2nd ahead/behind pair: vs origin/main @ ${origin_head}"
 
@@ -786,7 +785,7 @@ agentstack_status() {
     for clone in "${unsynced[@]}"; do
       _agentstack_warn "agentstack status:   ${clone}"
     done
-    _agentstack_warn "agentstack status: run 'agentstack sync' from a clone to land its work to canonical"
+    _agentstack_warn "agentstack status: run 'agentstack sync' from canonical to land what agents merged into their clone's main"
   fi
   return 0
 }
@@ -1011,7 +1010,7 @@ agentstack_info() {
   if [[ "$dirty" -eq 1 ]]; then
     p1+=" The worktree has uncommitted changes."
   elif [[ "$can_ahead" =~ ^[0-9]+$ && "$can_ahead" -gt 0 ]]; then
-    p1+=" The worktree is clean; handoff-ready commits are on branch $(git -C "$clone" branch --show-current)."
+    p1+=" The worktree is clean; its commits are on branch $(git -C "$clone" branch --show-current)."
   else
     p1+=" The worktree is clean."
   fi
@@ -1626,6 +1625,8 @@ _agentstack_auto_sync_all_clones_behind_canonical() {
 
   while IFS= read -r clone; do
     [[ -n "$clone" ]] || continue
+    # An agent rebases its own branch before merging it; leave its worktree alone.
+    _agent_session_is_clone_worktree "$clone" && continue
     if ! _agentstack_sync_clone_behind_canonical "$clone" "$canonical"; then
       failed=1
     fi
@@ -1647,6 +1648,8 @@ _agentstack_pick_handoff_clone() {
 
   while IFS= read -r candidate; do
     [[ -n "$candidate" ]] || continue
+    [[ "$(git -C "$candidate" branch --show-current)" == main ]] \
+      || _agent_session_shares_canonical "$candidate" || continue
 
     if [[ "$force" == 1 && "$agentstack_last" -gt 0 ]]; then
       init_time=$(_agentstack_session_init_time "$candidate")
@@ -1762,41 +1765,22 @@ _agentstack_handoff_preflight() {
   _agentstack_handoff_reconcile_clone "$clone" "$canonical"
 }
 
-# Merge the session's checked-out branch into its clone's main, which is what the
-# handoff pushes. Merges in the worktree that has main checked out (the shared clone),
-# or in a temporary one, so the session's own working tree is never touched.
-_agentstack_merge_branch_into_clone_main() {
-  local clone="$1" branch main_wt tmp="" rc=0
-  branch=$(git -C "$clone" branch --show-current)
-  if [[ -z "$branch" ]]; then
-    _agentstack_err "agentstack: session has no branch checked out (detached HEAD): ${clone}"
-    return 1
-  fi
-  [[ "$branch" != main ]] || return 0
-
-  git -C "$clone" show-ref --verify --quiet refs/heads/main \
-    || git -C "$clone" branch -q main local-sync/main || return 1
-  main_wt=$(_agentstack_clone_main_worktree "$clone")
-  if [[ -z "$main_wt" ]]; then
-    tmp=$(mktemp -d "${TMPDIR:-/tmp}/agentstack-merge.XXXXXX") || return 1
-    main_wt="${tmp}/main"
-    git -C "$clone" worktree add --quiet "$main_wt" main \
-      || { rmdir "$tmp"; _agentstack_err "agentstack: cannot check out main of ${clone}"; return 1; }
-  fi
-
-  _agentstack_info "agentstack: merging branch ${branch} into the clone's main"
-  if ! git -C "$main_wt" merge --quiet --no-edit "$branch"; then
-    git -C "$main_wt" merge --abort 2>/dev/null || true
-    _agentstack_err "agentstack: could not merge ${branch} into main of ${main_wt}; nothing was handed off"
-    _agentstack_err "agentstack:   in the session, run: git -C '${clone}' merge main"
-    _agentstack_err "agentstack:   resolve, commit, then re-run agentstack sync"
-    rc=1
-  fi
-  if [[ -n "$tmp" ]]; then
-    git -C "$clone" worktree remove --force "$main_wt" || true
-    rmdir "$tmp" 2>/dev/null || true
-  fi
-  return "$rc"
+# Sync hands off only main. Report session work that is not there yet.
+_agentstack_warn_unmerged_branches() {
+  local origin="$1" clone branch n
+  while IFS= read -r clone; do
+    [[ -n "$clone" ]] || continue
+    branch=$(git -C "$clone" branch --show-current)
+    [[ -n "$branch" && "$branch" != main ]] || continue
+    _agent_session_shares_canonical "$clone" && continue
+    n=$(git -C "$clone" cherry main HEAD 2>/dev/null | grep -c '^+' || true)
+    if [[ "$n" -gt 0 ]]; then
+      _agentstack_warn "agentstack: not included: branch ${branch} has ${n} commit(s) its agent has not merged into the clone's main"
+      _agentstack_warn "agentstack:   ${clone}"
+    elif ! _agent_session_is_clone_worktree "$clone"; then
+      _agentstack_warn "agentstack: skipped: clone is on branch ${branch}, not main: ${clone}"
+    fi
+  done < <(agent_session_clones_list "$origin")
 }
 
 # Path of the worktree that has $1's main branch checked out, or empty.
@@ -1843,6 +1827,7 @@ _agentstack_push() {
   _agentstack_canonical_assert_not_behind_origin "$sync_target" || return 1
   _agentstack_auto_sync_all_clones_behind_canonical "$sync_target" "$origin_target" || return 1
 
+  _agentstack_warn_unmerged_branches "$origin_target"
   best_dir=$(_agentstack_pick_handoff_clone "$sync_target" "$origin_target" "$repo_name" "$force") || return 1
 
   # Linked git worktrees share canonical's repo/config, so the local-sync push
@@ -1868,7 +1853,6 @@ _agentstack_push() {
   fi
 
   _agentstack_ensure_local_sync_remote "$best_dir" "$sync_target"
-  _agentstack_merge_branch_into_clone_main "$best_dir" || return 1
 
   commit=$(git -C "$best_dir" log -1 --oneline)
   echo "agentstack: ${commit}"
@@ -2680,6 +2664,7 @@ agentstack_new() {
     agentstack_help_new
     return 0
   fi
+  _agentstack_guard_human_only "agentstack new" || return 1
   _as_cli_parse_global_flags _agentstack_argv "$@" || return 1
   set -- "${_agentstack_argv[@]}"
   while [[ $# -gt 0 ]]; do
@@ -2705,7 +2690,6 @@ agentstack_new() {
       _agentstack_err "agentstack new: not a usable branch name: ${branch}"
       return 1
     fi
-    [[ -n "$agent" || -z "${CLAUDECODE:-}" ]] || agent=claude
     [[ -n "$agent" ]] || { _agentstack_err "agentstack new: pass --grok or --claude"; return 1; }
   fi
 
@@ -2740,7 +2724,7 @@ agentstack_new() {
     return 1
   fi
   _agentstack_ok "agentstack new: ${agent} session ready on branch ${branch}: ${worktree}"
-  _agentstack_info "agentstack new: land its commits into canonical with 'agentstack sync' (run from canonical)"
+  _agentstack_info "agentstack new: the agent merges finished work into the clone's main; then run 'agentstack sync' from canonical"
 }
 
 # agentstack discover [--adopt] -- from canonical pwd, list agent worktrees for this repo
@@ -2842,7 +2826,23 @@ _agentstack_up_trim_clone_dirty() {
 _agentstack_up_trim_clone_unlanded() {
   local clone="$1" canonical="$2" head
   head=$(git -C "$clone" rev-parse HEAD 2>/dev/null) || return 1
-  ! git -C "$canonical" merge-base --is-ancestor "$head" main 2>/dev/null
+  ! git -C "$canonical" merge-base --is-ancestor "$head" main 2>/dev/null || return 1
+  # The clone's main may have been rebased onto canonical after the branch was merged,
+  # leaving older copies of landed commits on the branch: compare by content too.
+  _agent_session_is_clone_worktree "$clone" || return 0
+  git -C "$clone" fetch -q local-sync main || return 0
+  _agentstack_branch_has_unlanded "$clone" HEAD
+}
+
+# True unless every commit of $2 is in local-sync/main, as itself or as an identical
+# patch. Merge commits have no patch to compare, so they count as unlanded.
+_agentstack_branch_has_unlanded() {
+  local out merges
+  git -C "$1" merge-base --is-ancestor "$2" local-sync/main && return 1
+  merges=$(git -C "$1" rev-list --merges "local-sync/main..$2") || return 0
+  [[ -z "$merges" ]] || return 0
+  out=$(git -C "$1" cherry local-sync/main "$2") || return 0
+  [[ "$out" == *"+ "* ]]
 }
 
 _agentstack_up_trim_harness() {
@@ -2977,7 +2977,7 @@ _agentstack_remove_clone_worktree() {
   git -C "$root" worktree remove --force "$worktree" || return 1
   [[ -n "$branch" && "$branch" != main ]] || return 0
   git -C "$root" fetch -q local-sync main || true
-  if git -C "$root" merge-base --is-ancestor "$branch" local-sync/main; then
+  if ! _agentstack_branch_has_unlanded "$root" "$branch"; then
     git -C "$root" branch -q -D "$branch"
   else
     _agentstack_warn "agentstack: kept branch ${branch} in ${root} (not in canonical)"

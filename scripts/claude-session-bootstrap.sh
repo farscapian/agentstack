@@ -50,12 +50,12 @@ toplevel="$(readlink -f "$toplevel")"
 
 # In the shared clone itself: it stays on main, sessions work in worktrees of it.
 if _agent_session_is_shared_clone "$toplevel"; then
-  emit_context "agentstack: ${toplevel} is the shared agent clone; do not edit it directly. Create your own branch and worktree with 'agentstack new <branch> --claude' and work there (absolute paths)."
+  emit_context "agentstack: ${toplevel} is the shared agent clone; do not edit it directly. Ask the human to run 'agentstack new <branch> --claude' from canonical, then work in the worktree it creates."
 fi
 
 # Already in a session clone: confirm it, do not spawn another.
 if agent_session_under_clone_parent "$toplevel"; then
-  emit_context "agentstack: you are already in your Claude Code session clone at ${toplevel}. Work here (absolute paths); never edit the canonical repo. Run 'agentstack sync' from canonical to hand off."
+  emit_context "agentstack: you are already in your Claude Code session clone at ${toplevel}. Work here (absolute paths); never edit the canonical repo. The human lands work with 'agentstack sync'."
 fi
 
 # In canonical (or an unrelated dir). Load consumer identity; a repo with no
@@ -132,4 +132,9 @@ grant_clone_dir_access() {
 }
 grant_clone_dir_access "$(dirname "$clone")"
 
-emit_context "agentstack: your Claude Code session clone is ready at ${clone}. Work there using ABSOLUTE paths -- never edit the canonical repo at ${canonical}. This is AI git workflow step 1 (session align), done for you. When the human says 'sync', run: cd ${canonical} && agentstack sync."
+finish=""
+_branch="$(git -C "$clone" branch --show-current)"
+if [[ -n "$_branch" && "$_branch" != main ]] && _agent_session_is_clone_worktree "$clone"; then
+  finish="When a task is finished and committed, run in the clone: git rebase main && git -C $(_agent_session_repo_root "$clone") merge --ff-only ${_branch}. Never run agentstack commands yourself; they are for the human. "
+fi
+emit_context "agentstack: your Claude Code session clone is ready at ${clone}. Work there using ABSOLUTE paths -- never edit the canonical repo at ${canonical}. This is AI git workflow step 1 (session align), done for you. ${finish}Landing work in canonical is the human's step: agentstack sync."

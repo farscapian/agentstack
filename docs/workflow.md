@@ -51,7 +51,9 @@ Substitute `<project>` = `PROJECT_NAME`, `<display>` = `DISPLAY_NAME`, and `<can
 | CONSUMER-ACTION watermark | `<repo>/.agentstack-action-seen` (tracked; consumer only) |
 | Dropit ledger | `<repo>/.agentstack-dropits` (tracked; consumer only) |
 
-**One clone, one branch per agent.** `agentstack new` creates a single shared clone of canonical per repo. `agentstack new <branch> --claude|--grok` gives an agent its own branch in its own worktree of that clone, so agents never share a working tree. `agentstack sync` merges the session's branch into the shared clone's `main`, then hands `main` to canonical.
+**One clone, one branch per agent.** `agentstack new` creates a single shared clone of canonical per repo. `agentstack new <branch> --claude|--grok` gives an agent its own branch in its own worktree of that clone, so agents never share a working tree. When a task is finished, the agent rebases its branch and merges it into the shared clone's `main` with plain git (see [Finish a task](#finish-a-task-rebase-then-merge)). `agentstack sync` hands that `main` to canonical.
+
+**`agentstack` commands are for the human only.** Agents use plain git.
 
 **Tests** run in a separate worktree with a detached `HEAD`, which agentstack ignores. See [testing.md](testing.md).
 
@@ -395,11 +397,11 @@ Generic rules:
 
 **Start any agent session (Grok or Claude) -- PROVISION FIRST**
 
-An agent's very first action, before any edit, is to provision its own session and
-work there -- never in canonical:
+The human (or the SessionStart hook) provisions the session. The agent works there from
+its very first edit -- never in canonical:
 
 ```bash
-# 1. From <canonical>, create a branch and worktree in the shared clone:
+# 1. Human, from <canonical>: create a branch and worktree in the shared clone:
 agentstack new <branch> --claude       # or --grok
 
 # 2. Work there with the agent. Never edit <canonical> or the shared clone.
@@ -409,8 +411,22 @@ cd ~/.agentstack/worktrees/<project>/<branch>
 git fetch local-sync main && git merge --ff-only local-sync/main
 ```
 
-For a session the agent created its own way, run `agentstack adopt <path>` instead of
+For a session the agent created its own way, the human runs `agentstack adopt <path>` instead of
 step 1 (see [Adopt an agent-created worktree](#adopt-an-agent-created-worktree)).
+
+### Finish a task: rebase, then merge
+
+When a task is finished and committed, the agent does this in its worktree:
+
+```bash
+git rebase main
+git -C ~/.agentstack/clones/<project> merge --ff-only <branch>
+```
+
+`main` is checked out in the shared clone, so the merge runs there. If the rebase
+conflicts, resolve it and `git rebase --continue`. If `--ff-only` is refused, another
+agent merged first: repeat both commands. Never force it, and never merge unfinished work.
+In a full clone with its own `main`, use `git rebase main && git switch main && git merge --ff-only <branch>`.
 
 ### Automate step 1: the SessionStart bootstrap hook (Claude Code)
 
@@ -424,8 +440,8 @@ The bootstrap is safe and idempotent:
 
 - **Already inside a session clone** -> it just confirms the path; it never spawns
   another clone.
-- **In the shared clone** -> it tells the agent to create its own branch with
-  `agentstack new`.
+- **In the shared clone** -> it tells the agent to ask the human for a session
+  (`agentstack new`).
 - **In the canonical repo** -> it reuses the newest existing Claude session
   (fast-forward only -- never a hard reset, so unlanded commits and dirty work are
   never destroyed) or, if none exists, creates one with

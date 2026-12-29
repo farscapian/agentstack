@@ -3,9 +3,8 @@ agentstack sync -- local-sync handoff (session clone -> canonical)
 Canonical-only: refuses to run from an agent session clone (cd to the
 canonical repo first). Auto-syncs session clones behind canonical (before and
 after handoff), checks canonical vs origin/main, picks the session clone
-farthest ahead of canonical, merges its branch into its clone's main, and pushes
-main to local-sync. One session is landed per run. On a merge conflict it stops
-and canonical is unchanged. Exits cleanly when
+farthest ahead of canonical, and pushes its main to local-sync. Only main is
+handed off: branches that agents have not merged into it are listed, not landed. Exits cleanly when
 nothing is ahead of canonical.
 
 Usage:

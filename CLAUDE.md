@@ -8,13 +8,13 @@ Host projects that include this repo as a submodule should use their own root `C
 
 ## Quick rules
 
-- **FIRST, before any edit:** an agent's first order of business after reading this index is to set up its own session worktree and work there -- never edit canonical. From canonical, run `agentstack new <branch> --claude` (or `--grok`) and work in the worktree it prints, unless a session was already provisioned for you. Run automated tests in a separate detached worktree (`docs/testing.md`). Confirm you are in that worktree before your first edit. (See `docs/workflow.md`.)
+- **FIRST, before any edit:** an agent's first order of business after reading this index is to move to the session worktree provisioned for it and work there -- never edit canonical. If there is none, ask the human to run `agentstack new <branch>`. Never run `agentstack` commands yourself: they are for the human. Run automated tests in a separate detached worktree (`docs/testing.md`). Confirm you are in that worktree before your first edit. (See `docs/workflow.md`.)
 - Branding: always lowercase `agentstack`, except when naming the command-line utility itself, styled `aGENTsTACk`
 - Text: ASCII-only in docs, logs, help, and code comments
 - Agents work in session clones, NOT in the canonical local repo (see `docs/workflow.md`)
 - New Grok session: run host project's `scripts/init_grok_session.sh` (wraps `agentstack/scripts/`)
 - New Claude Code session: run host project's `scripts/init_claude_session.sh`
-- After changes: commit in session clone; human runs `agentstack sync` then `git push origin main` (or combine: `agentstack up --sync`). NEVER `git push origin` from agents (see `docs/agentstack.md`)
+- After changes: commit in session clone, then rebase and merge your branch into the clone's `main` with plain git (`git rebase main`, then `git -C ~/.agentstack/clones/agentstack merge --ff-only <branch>`); human runs `agentstack sync` then `git push origin main` (or combine: `agentstack up --sync`). NEVER `git push origin` from agents (see `docs/agentstack.md`)
 
 ## Topic index
 

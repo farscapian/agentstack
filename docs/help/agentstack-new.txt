@@ -6,8 +6,8 @@ Usage:
   agentstack new <branch> --grok
   agentstack new <branch> --claude --title "TITLE"
 
-Pwd-oriented: cd to the canonical repo first ('agent new' is the same command).
-Also works from inside a session, so an agent can start its own branch.
+Human-only: refuses to run from an agent session. Pwd-oriented: cd to the
+canonical repo first ('agent new' is the same command).
 
 Without <branch>, creates the shared clone of the canonical repo if it does not
 exist yet:
@@ -20,8 +20,13 @@ worktree of the shared clone, and aligns it (init_*_session.sh):
   ~/.agentstack/worktrees/<repo>/<branch>
 
 Start the agent there. The shared clone itself stays on main; do not work in it.
-'agentstack sync' merges the session's branch into the shared clone's main, then
-hands main to canonical. No 'agentstack adopt' is needed.
+When a task is finished and committed, the agent uses plain git to rebase its
+branch and merge it into the shared clone's main:
+
+  git rebase main
+  git -C ~/.agentstack/clones/<repo> merge --ff-only <branch>
+
+'agentstack sync' then hands that main to canonical. No 'agentstack adopt' is needed.
 
 For automated tests, use a throwaway worktree with a detached HEAD. agentstack
 ignores those (never listed, synced, or auto-committed). From a session:
@@ -34,8 +39,7 @@ ignores those (never listed, synced, or auto-committed). From a session:
 Only committed work is in the test worktree, so commit first.
 
 Options:
-  --grok, --claude    Which agent will use the session. Defaults to claude when
-                      run by Claude Code; otherwise required with <branch>.
+  --grok, --claude    Which agent will use the session. Required with <branch>.
   --title TITLE       Session title shown in 'agentstack list'
 
 Help:

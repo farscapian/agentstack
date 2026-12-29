@@ -287,7 +287,8 @@ Using Claude Code agents efficiently (${DISPLAY_NAME})
 
 AI GIT WORKFLOW (authorized)
   1. Session align -- init_claude_session.sh once per session (you just ran this)
-  2. Handoff       -- human runs agentstack sync (never git push origin from agents)
+  2. Finish a task -- commit, git rebase main, then merge the branch into the clone's main
+  3. Handoff       -- human runs agentstack sync (never git push origin from agents)
 
 IMPORTANT: Claude Code always edits files in the session clone (under ${AGENT_SESSION_CLONE_PARENT})
   using absolute paths. VS Code opens at ${CANONICAL_LOCAL_REPO} for the human's reference only
@@ -307,8 +308,8 @@ DO NOT
   - Push to origin (git push origin main) -- HUMAN ONLY.
   - agentstack sync while CLI is running: ${GUARD_TIP}
 
-WHEN HUMAN SAYS "sync" or "agentstack sync"
-  cd ${CANONICAL_LOCAL_REPO} && agentstack sync    # see ${GENERIC_GUIDANCE_DIR}/agentstack.md
+AGENTSTACK COMMANDS ARE FOR THE HUMAN
+  Agents use plain git and never run agentstack (sync, new, ...).
 
 ================================================================================
 Suggested first message to paste into the agent:
