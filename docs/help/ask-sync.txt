@@ -10,6 +10,7 @@ Usage:
   ask sync
   ask sync -f
   ask sync --stashes
+  ask sync --from-session-clone=<n>
 
 Subcommands:
 
@@ -20,6 +21,11 @@ Options:
                       among the rest, pick farthest ahead of canonical (tie:
                       newest commit on main).
   --stashes           Opt in to canonical stash prompts during handoff.
+  --from-session-clone=<n>
+                      Session clone #n (see ask list) wins over canonical:
+                      unpublished canonical commits that the clone lacks are
+                      removed from main. Shows what changes and asks first.
+                      Not with -f or --stashes.
 
 Help:
   ask sync help

@@ -22,6 +22,7 @@ ask help            # same as bare ask
 ask sync            # local-sync handoff (pwd: canonical or session clone)
 ask sync -f         # handoff only from a post-last-ask session clone
 ask sync --stashes  # opt in: prompt to move canonical stashes to session clone
+ask sync --from-session-clone=1  # session clone #1 wins over canonical (prompts)
 ask sync all        # align every session clone behind canonical
 ask sync all --dry-run
 ask adopt           # make an agent-created worktree ask-aware (write env + align)
@@ -71,6 +72,16 @@ session clone (ahead/behind canonical), and which clone is selected.
 **`-f` / `--force`** (on `ask sync` / `ask up --sync`) -- among session clones for the repo, ignore any initialized **before** the last successful `ask` (tracked in the canonical repo as `.git/agentstack-ask-last`). Among the remaining clones, pick the one **farthest ahead of canonical** (tie: newest commit on `main`). Use when you started a fresh session after the previous ask and an older session clone still exists on disk. Requires `--sync` on `ask up` (these flags configure the handoff step).
 
 **`--stashes`** -- opt in to canonical stash prompts during handoff. Works with `ask sync` and `ask up --sync` (e.g. `ask sync --stashes`, `ask up --sync --stashes`, `ask sync -f --stashes`). Requires `--sync` on `ask up`.
+
+**`--from-session-clone=<n>`** -- make session clone `#n` (numbered as in `ask list` / `ask status`) win over canonical. Use it when history was rewritten in the clone on purpose, e.g. commits squashed after they were already synced. Plain `ask sync` treats canonical as authoritative and would rebase the clone back onto the old commits.
+
+- Unpublished canonical commits that the clone lacks are **removed** from canonical `main`. Commits already on `origin/main` are never removed: it refuses if the clone does not contain them.
+- It lists the commits removed and added plus the file changes, then prompts (default no). Without a tty it aborts.
+- It refuses if canonical has uncommitted changes. Uncommitted work in the clone is not included; it warns.
+- The old `main` is kept in canonical as branch `ask-replaced/<timestamp>`, and the undo command is printed. Delete the branch when you no longer need it.
+- Other session clones are moved to the new `main` with only their own commits, so the removed commits do not return on the next `ask sync`. Any clone that cannot be moved is reported.
+
+Cannot be combined with `-f` or `--stashes`. On `ask up` it requires `--sync`.
 
 **`ask publish`** -- template publish plus submodule refresh and bump. Run only from the agentstack canonical local repo (not a session clone, not another repo). It **first runs `ask discover --adopt`** (best-effort) so any agent-created worktree for this repo is adopted and its work rides along in the handoff. Then it local-syncs and pushes agentstack, then for every host canonical local repo whose `.gitmodules` references `farscapian/agentstack`:
 

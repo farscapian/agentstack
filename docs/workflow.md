@@ -201,6 +201,11 @@ clone a *sibling* of canonical, not a descendant.
 If you need to change something already in canonical, make a **follow-up commit** --
 never rewrite the synced one.
 
+Exception: when the human asks for unpublished history to be rewritten (e.g. a
+squash), do it in the session clone and have the human run
+`ask sync --from-session-clone=<n>`, which makes the clone win (see [ask.md](ask.md)).
+Plain `ask sync` would restore the old commits.
+
 ### 2. local-sync (when human asks)
 
 Perform local-sync from the session clone to the canonical local repo. The human reviews and pushes to origin. **Agents never push to origin.**

@@ -344,12 +344,15 @@ _ask_session_init_time() {
   stat -c %Y "$gitdir" 2>/dev/null || echo 0
 }
 
-# Parse ask / ask up args: optional -f/--force, --stashes, --sync, -h/--help. Pwd-oriented (no repo name).
-# Sets _ASK_PARSE_FORCE (0|1), _ASK_PARSE_STASHES (0|1), _ASK_PARSE_SYNC (0|1).
+# Parse ask / ask up args: optional -f/--force, --stashes, --from-session-clone=<n>,
+# --sync, -h/--help. Pwd-oriented (no repo name).
+# Sets _ASK_PARSE_FORCE (0|1), _ASK_PARSE_STASHES (0|1), _ASK_PARSE_SYNC (0|1),
+# _ASK_PARSE_FROM_CLONE (ask list index, or empty).
 _ask_parse_args() {
   _ASK_PARSE_FORCE=0
   _ASK_PARSE_STASHES=0
   _ASK_PARSE_SYNC=0
+  _ASK_PARSE_FROM_CLONE=""
   _ASK_PARSE_HELP=0
 
   while [[ $# -gt 0 ]]; do
@@ -359,6 +362,17 @@ _ask_parse_args() {
         ;;
       --stashes)
         _ASK_PARSE_STASHES=1
+        ;;
+      --from-session-clone=*)
+        _ASK_PARSE_FROM_CLONE="${1#*=}"
+        if [[ ! "$_ASK_PARSE_FROM_CLONE" =~ ^[1-9][0-9]*$ ]]; then
+          _ask_err "ask sync: --from-session-clone needs a session number from 'ask list' (e.g. --from-session-clone=1)"
+          return 1
+        fi
+        ;;
+      --from-session-clone)
+        _ask_err "ask sync: --from-session-clone needs a session number from 'ask list' (e.g. --from-session-clone=1)"
+        return 1
         ;;
       --sync)
         _ASK_PARSE_SYNC=1
@@ -378,6 +392,12 @@ _ask_parse_args() {
     esac
     shift
   done
+
+  if [[ -n "$_ASK_PARSE_FROM_CLONE" ]] \
+      && [[ "$_ASK_PARSE_FORCE" == 1 || "$_ASK_PARSE_STASHES" == 1 ]]; then
+    _ask_err "ask sync: --from-session-clone cannot be combined with -f/--force or --stashes"
+    return 1
+  fi
 
   return 0
 }
@@ -1297,6 +1317,10 @@ ask_sync() {
   fi
 
   sync_target=$(_ask_resolve_sync_target "") || return 1
+  if [[ -n "$_ASK_PARSE_FROM_CLONE" ]]; then
+    _ask_replace_from_clone "$sync_target" "$_ASK_PARSE_FROM_CLONE"
+    return $?
+  fi
   _ask_push "$sync_target" "$_ASK_PARSE_FORCE" "$_ASK_PARSE_STASHES"
 }
 
@@ -1728,6 +1752,8 @@ _ask_handoff_reconcile_clone() {
     _ask_err "ask:   Do NOT amend/rewrite an already-synced commit. Re-apply only your"
     _ask_err "ask:   NET-NEW changes as a fresh commit on top of canonical, then re-run ask:"
     _ask_err "ask:     git -C '${clone}' reset --soft local-sync/main && git -C '${clone}' commit"
+    _ask_err "ask:   If the rewrite is intended, make the clone win instead (see ask list for <n>):"
+    _ask_err "ask:     ask sync --from-session-clone=<n>"
     return 1
   fi
   git -C "$clone" submodule update --recursive >/dev/null 2>&1 || true
@@ -1818,6 +1844,163 @@ _ask_push() {
   if [[ "$pushed" == 1 ]]; then
     _ask_auto_sync_all_clones_behind_canonical "$sync_target" "$origin_target" || return 1
   fi
+}
+
+# Move the other session clones off a canonical history that was just replaced.
+# Only each clone's own commits are carried over (rebase --onto): a plain rebase
+# would replay the removed commits, and the next ask sync would hand them back.
+# $3 is the clone that won, $4 the old canonical main, $5 a canonical branch holding it.
+_ask_realign_clones_after_replace() {
+  local canonical="$1" origin="$2" winner="$3" old_main="$4" backup="$5"
+  local clone base failed=0
+
+  while IFS= read -r clone; do
+    [[ -n "$clone" && "$clone" != "$winner" ]] || continue
+    if _agent_session_is_linked_worktree "$clone" \
+        || [[ "$(git -C "$clone" branch --show-current 2>/dev/null)" != main ]]; then
+      _ask_warn "ask: not realigned (linked worktree, or not on main): ${clone}"
+      failed=1
+      continue
+    fi
+    _ask_ensure_local_sync_remote "$clone" "$canonical"
+    if ! git -C "$clone" fetch -q local-sync main "$backup" \
+        || ! base=$(git -C "$clone" merge-base HEAD "$old_main"); then
+      _ask_warn "ask: not realigned (cannot compare with the old canonical main): ${clone}"
+      failed=1
+      continue
+    fi
+    if git -C "$clone" rebase -q --autostash --onto local-sync/main "$base"; then
+      git -C "$clone" submodule update --recursive >/dev/null 2>&1 || true
+      _ask_info "ask: realigned session clone: ${clone}"
+    else
+      git -C "$clone" rebase --abort 2>/dev/null || true
+      _ask_warn "ask: not realigned (its own commits conflict with the new main): ${clone}"
+      _ask_warn "ask:   resolve: git -C '${clone}' rebase --onto local-sync/main ${base}"
+      failed=1
+    fi
+  done < <(agent_session_clones_list "$origin")
+
+  if [[ "$failed" == 1 ]]; then
+    _ask_warn "ask: fix the clones above before the next ask sync, or it may bring removed commits back"
+  fi
+  return 0
+}
+
+# ask sync --from-session-clone=<n>: session clone #n wins over canonical. Unpublished
+# canonical commits that the clone lacks are removed from main, after a prompt.
+# Commits already on origin/main are never removed.
+_ask_replace_from_clone() {
+  local canonical="$1" index="$2"
+  local origin clone old_main new_main removed added backup confirm
+
+  canonical=$(readlink -f "$canonical")
+  [[ -d "${canonical}/.git" ]] || { _ask_err "ask: not a git repo: ${canonical}"; return 1; }
+  _ask_guard_active_sessions "$canonical" || return 1
+  origin=$(git -C "$canonical" remote get-url origin 2>/dev/null) || {
+    _ask_err "ask: canonical local repo has no origin remote: ${canonical}"
+    return 1
+  }
+
+  # Resolve the number first: anything that moves a clone's main can reorder the list.
+  clone=$(_ask_session_clone_at_index "$origin" "$index") || {
+    _ask_err "ask: no session clone #${index} (see: ask list)"
+    return 1
+  }
+  if _agent_session_is_linked_worktree "$clone"; then
+    _ask_err "ask: session clone #${index} is a linked git worktree (not supported): ${clone}"
+    return 1
+  fi
+  if [[ "$(git -C "$clone" branch --show-current)" != main ]]; then
+    _ask_err "ask: session clone #${index} is not on main: ${clone}"
+    return 1
+  fi
+  if [[ -f "${clone}/.agentstack-bump" ]]; then
+    _ask_err "ask: session clone has pending .agentstack-bump; apply it before ask"
+    return 1
+  fi
+  if [[ "$(git -C "$canonical" branch --show-current)" != main ]]; then
+    _ask_err "ask: canonical is not on main: ${canonical}"
+    return 1
+  fi
+  if [[ -n "$(git -C "$canonical" status --porcelain --untracked-files=no --ignore-submodules)" ]]; then
+    _ask_err "ask: canonical has uncommitted changes -- commit or stash them first"
+    return 1
+  fi
+
+  _ask_canonical_assert_not_behind_origin "$canonical" || return 1
+
+  _ask_ensure_local_sync_remote "$clone" "$canonical"
+  git -C "$clone" fetch -q local-sync main \
+    || { _ask_err "ask: fetch local-sync/main failed in session clone"; return 1; }
+  old_main=$(git -C "$clone" rev-parse local-sync/main) || return 1
+  new_main=$(git -C "$clone" rev-parse main) || return 1
+  if [[ "$old_main" == "$new_main" ]]; then
+    _ask_info "ask: nothing to do -- canonical already matches session clone #${index}"
+    return 0
+  fi
+
+  # Published history must survive: origin/main has to be contained in the clone.
+  local published
+  published=$(git -C "$canonical" rev-parse -q --verify origin/main) || {
+    _ask_err "ask: canonical has no origin/main, so published commits cannot be told apart"
+    return 1
+  }
+  if ! git -C "$clone" merge-base --is-ancestor "$published" "$new_main" 2>/dev/null; then
+    _ask_err "ask: session clone #${index} lacks commits already published on origin/main"
+    _ask_err "ask:   published history is never removed -- rebase the clone onto origin/main first"
+    return 1
+  fi
+
+  removed=$(git -C "$clone" log --oneline "${new_main}..${old_main}") || return 1
+  added=$(git -C "$clone" log --oneline "${old_main}..${new_main}") || return 1
+
+  _ask_warn "ask: session clone #${index} will win over canonical"
+  echo "  session clone: ${clone}"
+  echo "  canonical:     ${canonical}"
+  echo ""
+  echo "Commits REMOVED from canonical main:"
+  printf '%s\n' "${removed:-(none)}" | sed 's/^/  - /'
+  echo ""
+  echo "Commits ADDED from the session clone:"
+  printf '%s\n' "${added:-(none)}" | sed 's/^/  + /'
+  echo ""
+  if git -C "$clone" diff --quiet "$old_main" "$new_main"; then
+    echo "File contents: identical before and after"
+  else
+    echo "File changes in canonical:"
+    git -C "$clone" --no-pager diff --stat "$old_main" "$new_main"
+  fi
+  if _ask_clone_has_dirty_worktree "$clone"; then
+    _ask_warn "ask: the session clone has uncommitted work, which is NOT included"
+  fi
+  echo ""
+
+  confirm=""
+  read -r -p "ask: replace canonical main with session clone #${index}? [y/N] " confirm </dev/tty \
+    || { _ask_err "ask: aborted -- no tty to confirm on"; return 1; }
+  if [[ "${confirm,,}" != y && "${confirm,,}" != yes ]]; then
+    _ask_info "ask: aborted -- canonical unchanged"
+    return 1
+  fi
+
+  backup="ask-replaced/$(date +%Y%m%d-%H%M%S)"
+  git -C "$canonical" branch "$backup" "$old_main" \
+    || { _ask_err "ask: could not create backup branch ${backup}"; return 1; }
+
+  # The lease rejects the push if canonical main moved while the prompt was open.
+  if ! git -C "$clone" push --force-with-lease="main:${old_main}" local-sync "${new_main}:refs/heads/main"; then
+    git -C "$canonical" branch -q -D "$backup" || true
+    _ask_err "ask: push to canonical failed -- canonical unchanged"
+    return 1
+  fi
+  git -C "$canonical" submodule update --recursive >/dev/null 2>&1 || true
+  date +%s > "${canonical}/.git/agentstack-ask-last"
+
+  _ask_ok "ask: canonical main is now $(git -C "$canonical" log -1 --oneline main)"
+  _ask_info "ask: old main saved as branch ${backup}; to undo:"
+  _ask_info "ask:   git -C '${canonical}' reset --keep ${backup}"
+
+  _ask_realign_clones_after_replace "$canonical" "$origin" "$clone" "$old_main" "$backup"
 }
 
 _ask_resolve_sync_target() {
@@ -1918,15 +2101,17 @@ ask_up()
     return 0
   fi
 
-  if [[ "$_ASK_PARSE_SYNC" != 1 ]] && [[ "$_ASK_PARSE_FORCE" == 1 || "$_ASK_PARSE_STASHES" == 1 ]]; then
-    _ask_err "ask up: -f/--force and --stashes configure the ask sync handoff and require --sync (try: ask up --sync -f)"
+  if [[ "$_ASK_PARSE_SYNC" != 1 ]] && [[ "$_ASK_PARSE_FORCE" == 1 || "$_ASK_PARSE_STASHES" == 1 || -n "$_ASK_PARSE_FROM_CLONE" ]]; then
+    _ask_err "ask up: -f/--force, --stashes, and --from-session-clone configure the ask sync handoff and require --sync (try: ask up --sync -f)"
     return 1
   fi
 
   local sync_target
   sync_target=$(_ask_resolve_sync_target "") || return 1
 
-  if [[ "$_ASK_PARSE_SYNC" == 1 ]]; then
+  if [[ -n "$_ASK_PARSE_FROM_CLONE" ]]; then
+    _ask_replace_from_clone "$sync_target" "$_ASK_PARSE_FROM_CLONE" || return 1
+  elif [[ "$_ASK_PARSE_SYNC" == 1 ]]; then
     _ask_push "$sync_target" "$_ASK_PARSE_FORCE" "$_ASK_PARSE_STASHES" || return 1
   fi
 
