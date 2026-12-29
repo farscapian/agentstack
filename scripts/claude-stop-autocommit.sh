@@ -35,6 +35,8 @@ toplevel="$(readlink -f "$toplevel")"
 # Only ever commit inside a session clone -- never canonical, never an
 # unrelated repo the agent happened to be poking around in.
 agent_session_under_clone_parent "$toplevel" || exit 0
+# A detached worktree of a session clone is for running tests; leave it alone.
+! _agent_session_is_test_worktree "$toplevel" || exit 0
 
 if [[ -x "${SCRIPT_DIR}/auto-commit-session-work.sh" ]]; then
   bash "${SCRIPT_DIR}/auto-commit-session-work.sh" "$toplevel" >&2 || true

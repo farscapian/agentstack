@@ -7,8 +7,8 @@ Usage:
   agentstack adopt --canonical PATH [PATH]
   agentstack adopt --title "TITLE" [PATH]
 
-agentstack does NOT create worktrees. Grok and Claude Code create their own under
-their default roots (~/.grok/worktrees, ~/.claude/worktrees). Point agentstack adopt at
+Sessions made with 'agentstack new' need no adopt. This is for worktrees that Grok
+or Claude Code created under their own default roots (~/.grok/worktrees, ~/.claude/worktrees). Point agentstack adopt at
 one of those worktrees to make it agentstack-aware: it writes .agentstack.env
 (derived from the canonical repo) and aligns the worktree via init_*_session.sh.
 
@@ -41,8 +41,8 @@ Arguments:
                       ~/.grok/worktrees -> grok); pass --grok/--claude when it
                       cannot be inferred.
 
-Note: 'agentstack sync' handoff for LINKED worktrees is not yet supported (they share
-canonical's repo); adopt still works, but land their commits into canonical main
+Note: 'agentstack sync' handoff for linked worktrees OF CANONICAL is not supported (they
+share canonical's repo); adopt still works, but land their commits into canonical main
 manually for now. Full clones hand off normally.
 
 Help:

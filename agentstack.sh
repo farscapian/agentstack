@@ -56,6 +56,7 @@ cmd_discover() { agentstack_discover "$@"; }
 cmd_drop()     { agentstack_drop "$@"; }
 cmd_info()     { agentstack_info "$@"; }
 cmd_list()     { agentstack_list "$@"; }
+cmd_new()      { agentstack_new "$@"; }
 cmd_publish()  { agentstack_publish "$@"; }
 cmd_status()   { agentstack_status "$@"; }
 cmd_sync()     { agentstack_sync "$@"; }
@@ -105,6 +106,7 @@ main() {
     drop)     cmd_drop "$@" ;;
     info)     cmd_info "$@" ;;
     list)     cmd_list "$@" ;;
+    new)      cmd_new "$@" ;;
     publish)  cmd_publish "$@" ;;
     status)   cmd_status "$@" ;;
     sync)     cmd_sync "$@" ;;

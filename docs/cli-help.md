@@ -20,6 +20,7 @@ How `agentstack` structures terminal help. Help text lives in
 | `docs/help/agentstack.txt` | `agentstack`, `agentstack help` |
 | `docs/help/agentstack-sync.txt` | `agentstack sync help`, `agentstack help sync` |
 | `docs/help/agentstack-sync-all.txt` | `agentstack sync all help`, `agentstack help sync all` |
+| `docs/help/agentstack-new.txt` | `agentstack new help`, `agentstack help new` |
 | `docs/help/agentstack-adopt.txt` | `agentstack adopt help`, `agentstack help adopt` |
 | `docs/help/agentstack-discover.txt` | `agentstack discover help`, `agentstack help discover` |
 | `docs/help/agentstack-list.txt` | `agentstack list help`, `agentstack help list` |

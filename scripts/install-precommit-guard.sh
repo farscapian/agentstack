@@ -18,7 +18,17 @@ set -euo pipefail
 ROOT="${1:-$(git rev-parse --show-toplevel)}"
 ROOT="$(cd "$ROOT" && pwd)"
 
-GUARD_DIR="${ROOT}/.git/agentstack-hooks"
+# A linked worktree has no .git directory and shares core.hooksPath with every
+# worktree of its repo, so it needs an absolute path into the common git dir.
+if [[ -d "${ROOT}/.git" ]]; then
+  GUARD_DIR="${ROOT}/.git/agentstack-hooks"
+  HOOKS_PATH=".git/agentstack-hooks"
+  # Keep an absolute path set from one of this repo's worktrees; they rely on it.
+  [[ "$(git -C "$ROOT" config core.hooksPath || true)" != "$GUARD_DIR" ]] || HOOKS_PATH="$GUARD_DIR"
+else
+  GUARD_DIR="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)/agentstack-hooks"
+  HOOKS_PATH="$GUARD_DIR"
+fi
 mkdir -p "$GUARD_DIR"
 
 cat > "${GUARD_DIR}/pre-commit" <<'HOOK'
@@ -39,4 +49,4 @@ fi
 HOOK
 
 chmod +x "${GUARD_DIR}/pre-commit"
-git -C "$ROOT" config core.hooksPath .git/agentstack-hooks
+git -C "$ROOT" config core.hooksPath "$HOOKS_PATH"

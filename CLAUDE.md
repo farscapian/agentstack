@@ -4,11 +4,11 @@ Shared agent guidance template. **Load topic files from `docs/` instead of readi
 
 Host projects that include this repo as a submodule should use their own root `CLAUDE.md` as the primary index (generic + project-specific topics). This file documents the template repo itself.
 
-**Template repo sessions:** canonical has no `.agentstack.env` (host projects only). agentstack does not create worktrees -- grok/claude create their own under `~/.grok/worktrees` / `~/.claude/worktrees`. Make one agentstack-aware with `agentstack adopt <path>` (writes `.agentstack.env`, runs init); `agentstack discover` lists agent worktrees not yet adopted. Do not run `init_*_session.sh` on canonical directly.
+**Template repo sessions:** canonical has no `.agentstack.env` (host projects only). Create sessions with `agentstack new <branch>`: one shared clone per repo under `~/.agentstack/clones`, one worktree per branch under `~/.agentstack/worktrees`. Worktrees an agent made itself under `~/.grok/worktrees` / `~/.claude/worktrees` need `agentstack adopt <path>` (writes `.agentstack.env`, runs init); `agentstack discover` lists those not yet adopted. Do not run `init_*_session.sh` on canonical directly.
 
 ## Quick rules
 
-- **FIRST, before any edit:** an agent's first order of business after reading this index is to set up its own session worktree and work there -- never edit canonical. agentstack does not create worktrees; grok/claude create their own under `~/.grok/worktrees` / `~/.claude/worktrees`, then `agentstack adopt <path>` (or `agentstack discover --adopt`) makes it agentstack-aware and aligns it. Confirm you are in that worktree before your first edit. (See `docs/workflow.md`.)
+- **FIRST, before any edit:** an agent's first order of business after reading this index is to set up its own session worktree and work there -- never edit canonical. From canonical, run `agentstack new <branch> --claude` (or `--grok`) and work in the worktree it prints, unless a session was already provisioned for you. Run automated tests in a separate detached worktree (`docs/testing.md`). Confirm you are in that worktree before your first edit. (See `docs/workflow.md`.)
 - Branding: always lowercase `agentstack`, except when naming the command-line utility itself, styled `aGENTsTACk`
 - Text: ASCII-only in docs, logs, help, and code comments
 - Agents work in session clones, NOT in the canonical local repo (see `docs/workflow.md`)

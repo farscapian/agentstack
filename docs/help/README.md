@@ -10,6 +10,7 @@ Structure and naming rules: [docs/cli-help.md](../cli-help.md).
 - **agentstack.txt** -- main menu (direct subcommands only)
 - **agentstack-sync.txt** -- local-sync handoff
 - **agentstack-sync-all.txt** -- align all session clones behind canonical
+- **agentstack-new.txt** -- create the shared clone and session branches
 - **agentstack-adopt.txt** -- make an agent-created worktree agentstack-aware
 - **agentstack-discover.txt** -- list agent worktrees + adopt status
 - **agentstack-list.txt** -- list session worktrees

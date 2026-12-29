@@ -9,6 +9,7 @@ also work from a session clone.
 Commands:
 
   sync                local-sync handoff (session worktree -> canonical)
+  new                 create the shared agent clone, or a session branch in it
   adopt               make an agent-created worktree agentstack-aware (write env + align)
   discover            list agent worktrees for this repo + adopt status
   list                session worktrees for pwd (by origin URL)
@@ -30,6 +31,7 @@ Global Options (valid anywhere on the command line):
                       (implies -v and --timestamp; incompatible with -q)
 
 Repo roots:   $AGENTSTACK_PROJECT_ROOTS
-Worktrees:    agents create under ~/.claude/worktrees, ~/.grok/worktrees; adopt with 'agentstack adopt'
+Sessions:     'agentstack new' creates them under ~/.agentstack/clones and
+              ~/.agentstack/worktrees; adopt others with 'agentstack adopt'
 
 See also: docs/cli-help.md (help file layout), docs/agentstack.md (workflow)

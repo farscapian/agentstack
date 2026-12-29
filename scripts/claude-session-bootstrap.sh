@@ -5,8 +5,8 @@
 # deterministically, without relying on the agent reading CLAUDE.md prose:
 #
 #   - If already inside a session clone -> emit that path as context; do nothing.
-#   - Else (in the canonical repo) -> reuse the newest existing session clone
-#     (safe fast-forward only, never destructive), or create+adopt a fresh one,
+#   - Else (in the canonical repo) -> reuse the newest existing Claude session
+#     (safe fast-forward only, never destructive), or create one with 'agentstack new',
 #     then emit its path as context so the agent works there, and add the
 #     clone's parent to canonical's .claude/settings.local.json
 #     permissions.additionalDirectories so the agent can read it unprompted.
@@ -29,23 +29,6 @@ source "${SCRIPT_DIR}/lib/agentstack-config.sh"
 
 log() { printf '[bootstrap] %s\n' "$*" >&2; }
 
-# Where to create Claude worktrees, and guarantee that location is also searched
-# for reuse. session-clones.sh only defaults AGENT_SESSION_CLONE_PARENT when unset;
-# an inherited value may omit ~/.claude/worktrees (then we would create there but
-# never rediscover it, spawning a clone every session). Prefer a configured
-# *claude* parent, else ~/.claude/worktrees, and prepend it to the search path.
-IFS=: read -r -a _parents <<< "${AGENT_SESSION_CLONE_PARENT}"
-CREATE_PARENT=""
-for _p in "${_parents[@]}"; do
-  [[ "$_p" == *claude* ]] && { CREATE_PARENT="$_p"; break; }
-done
-[[ -n "$CREATE_PARENT" ]] || CREATE_PARENT="${HOME}/.claude/worktrees"
-case ":${AGENT_SESSION_CLONE_PARENT}:" in
-  *":${CREATE_PARENT}:"*) : ;;
-  *) AGENT_SESSION_CLONE_PARENT="${CREATE_PARENT}:${AGENT_SESSION_CLONE_PARENT}" ;;
-esac
-export AGENT_SESSION_CLONE_PARENT
-
 # Emit a SessionStart additionalContext payload (JSON) on stdout, then exit 0.
 # $1 is the context string; backslashes, quotes, and newlines are escaped.
 emit_context() {
@@ -65,6 +48,11 @@ toplevel="$(git rev-parse --show-toplevel 2>/dev/null)" || emit_nothing
 [[ -n "$toplevel" ]] || emit_nothing
 toplevel="$(readlink -f "$toplevel")"
 
+# In the shared clone itself: it stays on main, sessions work in worktrees of it.
+if _agent_session_is_shared_clone "$toplevel"; then
+  emit_context "agentstack: ${toplevel} is the shared agent clone; do not edit it directly. Create your own branch and worktree with 'agentstack new <branch> --claude' and work there (absolute paths)."
+fi
+
 # Already in a session clone: confirm it, do not spawn another.
 if agent_session_under_clone_parent "$toplevel"; then
   emit_context "agentstack: you are already in your Claude Code session clone at ${toplevel}. Work here (absolute paths); never edit the canonical repo. Run 'agentstack sync' from canonical to hand off."
@@ -78,11 +66,17 @@ canonical="$(readlink -f "$CANONICAL_LOCAL_REPO")"
 origin="$(git -C "$canonical" remote get-url origin 2>/dev/null)" || emit_nothing
 [[ -n "$origin" ]] || emit_nothing
 
-# Reuse the newest existing session clone for this repo, if any.
+# Reuse the newest existing Claude session for this repo, if any. Skip the shared
+# clone and other agents' sessions: two agents must not share a working tree.
 clone=""
-mapfile -t _clones < <(agent_session_clones_list "$origin")
-if [[ ${#_clones[@]} -gt 0 ]]; then
-  clone="${_clones[0]}"
+while IFS= read -r _c; do
+  _agent_session_is_shared_clone "$_c" && continue
+  _kind="$(cat "$(_agent_session_gitdir "$_c")/agentstack-session-agent" 2>/dev/null || true)"
+  [[ "$_kind" == grok || ( -z "$_kind" && "$_c" == *"/.grok/"* ) ]] && continue
+  clone="$_c"
+  break
+done < <(agent_session_clones_list "$origin")
+if [[ -n "$clone" ]]; then
   log "reusing newest session clone: ${clone}"
   # Safe fast-forward only when clean -- never hard-reset (would drop unlanded
   # commits or dirty work). ff-only cannot lose work; ignore failure (diverged/ahead).
@@ -97,20 +91,11 @@ if [[ ${#_clones[@]} -gt 0 ]]; then
     log "left ${clone} as-is (has uncommitted work)"
   fi
 else
-  # No clone yet: create a full clone under ~/.claude/worktrees/<project>/<id>,
-  # then adopt it (normalizes origin, writes .agentstack.env, aligns via init).
-  local_id="$(date +%s)-$$"
-  parent="${CREATE_PARENT}/${PROJECT_NAME}"
-  clone="${parent}/${local_id}"
-  log "no session clone found; creating ${clone}"
-  mkdir -p "$parent" || emit_nothing
-  if ! git clone --quiet "$canonical" "$clone" >&2 2>&1; then
-    log "git clone failed; no context added"
-    rm -rf "$clone" 2>/dev/null || true
-    emit_nothing
-  fi
-  if ! bash "${SCRIPT_DIR}/../agentstack.sh" adopt --claude --canonical "$canonical" "$clone" >&2 2>&1; then
-    log "agentstack adopt failed for ${clone}; no context added"
+  branch="claude-$(date +%s)-$$"
+  clone="${AGENTSTACK_SESSION_WORKTREES_DIR}/$(basename "$canonical")/${branch}"
+  log "no Claude session found; creating ${clone}"
+  if ! (cd "$canonical" && bash "${SCRIPT_DIR}/../agentstack.sh" new "$branch" --claude) >&2; then
+    log "agentstack new failed; no context added"
     emit_nothing
   fi
 fi

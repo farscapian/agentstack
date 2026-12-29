@@ -60,6 +60,7 @@ _agentstack_help_requested() {
 _agentstack_main_usage() { _agentstack_cat_help agentstack.txt; }
 agentstack_help_sync() { _agentstack_cat_help agentstack-sync.txt; }
 agentstack_help_sync_all() { _agentstack_cat_help agentstack-sync-all.txt; }
+agentstack_help_new() { _agentstack_cat_help agentstack-new.txt; }
 agentstack_help_adopt() { _agentstack_cat_help agentstack-adopt.txt; }
 agentstack_help_discover() { _agentstack_cat_help agentstack-discover.txt; }
 agentstack_help_list() { _agentstack_cat_help agentstack-list.txt; }
@@ -89,6 +90,7 @@ agentstack_help_topic() {
       esac
       ;;
     publish) agentstack_help_publish ;;
+    new) agentstack_help_new ;;
     adopt) agentstack_help_adopt ;;
     discover) agentstack_help_discover ;;
     list) agentstack_help_list ;;
@@ -821,7 +823,7 @@ _agentstack_info_committed_work_paragraph() {
   mapfile -t subjects < <(git -C "$clone" log local-sync/main..HEAD --format='%s' 2>/dev/null | head -8)
 
   if [[ ${#subjects[@]} -eq 0 ]]; then
-    printf 'Committed work not yet in canonical: %s commit(s) on main (details unavailable).' "$ahead"
+    printf 'Committed work not yet in canonical: %s commit(s) (details unavailable).' "$ahead"
     return 0
   fi
 
@@ -1009,7 +1011,7 @@ agentstack_info() {
   if [[ "$dirty" -eq 1 ]]; then
     p1+=" The worktree has uncommitted changes."
   elif [[ "$can_ahead" =~ ^[0-9]+$ && "$can_ahead" -gt 0 ]]; then
-    p1+=" The worktree is clean; handoff-ready commits are on main."
+    p1+=" The worktree is clean; handoff-ready commits are on branch $(git -C "$clone" branch --show-current)."
   else
     p1+=" The worktree is clean."
   fi
@@ -1341,8 +1343,7 @@ _agentstack_print_handoff_report() {
   fi
 
   for clone in "${clones[@]}"; do
-    head=$(git -C "$clone" log -1 --oneline main 2>/dev/null \
-      || git -C "$clone" log -1 --oneline 2>/dev/null \
+    head=$(git -C "$clone" log -1 --oneline 2>/dev/null \
       || echo "(no commits)")
     ahead=$(_agentstack_clone_ahead_of_canonical "$clone" "$sync_target")
     behind=$(_agentstack_clone_behind_canonical "$clone" "$sync_target")
@@ -1633,7 +1634,7 @@ _agentstack_auto_sync_all_clones_behind_canonical() {
   [[ "$failed" -eq 0 ]]
 }
 
-# Pick the session clone farthest ahead of canonical (tie: newest commit on main).
+# Pick the session clone farthest ahead of canonical (tie: newest HEAD commit).
 _agentstack_pick_handoff_clone() {
   local canonical="$1" origin="$2" repo_name="$3" force="${4:-0}"
   local agentstack_last=0 init_time skipped=0
@@ -1692,7 +1693,7 @@ _agentstack_handoff_reconcile_clone() {
   local ahead behind branch stashed=0
   # Linked git worktrees share canonical's repo/config; a local-sync remote + rebase
   # would pollute shared config and is unnecessary. Skip (not yet supported).
-  if _agent_session_is_linked_worktree "$clone"; then
+  if _agent_session_shares_canonical "$clone"; then
     _agentstack_warn "agentstack: skipping linked git worktree (handoff not yet supported): ${clone}"
     return 0
   fi
@@ -1761,6 +1762,64 @@ _agentstack_handoff_preflight() {
   _agentstack_handoff_reconcile_clone "$clone" "$canonical"
 }
 
+# Merge the session's checked-out branch into its clone's main, which is what the
+# handoff pushes. Merges in the worktree that has main checked out (the shared clone),
+# or in a temporary one, so the session's own working tree is never touched.
+_agentstack_merge_branch_into_clone_main() {
+  local clone="$1" branch main_wt tmp="" rc=0
+  branch=$(git -C "$clone" branch --show-current)
+  if [[ -z "$branch" ]]; then
+    _agentstack_err "agentstack: session has no branch checked out (detached HEAD): ${clone}"
+    return 1
+  fi
+  [[ "$branch" != main ]] || return 0
+
+  git -C "$clone" show-ref --verify --quiet refs/heads/main \
+    || git -C "$clone" branch -q main local-sync/main || return 1
+  main_wt=$(_agentstack_clone_main_worktree "$clone")
+  if [[ -z "$main_wt" ]]; then
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/agentstack-merge.XXXXXX") || return 1
+    main_wt="${tmp}/main"
+    git -C "$clone" worktree add --quiet "$main_wt" main \
+      || { rmdir "$tmp"; _agentstack_err "agentstack: cannot check out main of ${clone}"; return 1; }
+  fi
+
+  _agentstack_info "agentstack: merging branch ${branch} into the clone's main"
+  if ! git -C "$main_wt" merge --quiet --no-edit "$branch"; then
+    git -C "$main_wt" merge --abort 2>/dev/null || true
+    _agentstack_err "agentstack: could not merge ${branch} into main of ${main_wt}; nothing was handed off"
+    _agentstack_err "agentstack:   in the session, run: git -C '${clone}' merge main"
+    _agentstack_err "agentstack:   resolve, commit, then re-run agentstack sync"
+    rc=1
+  fi
+  if [[ -n "$tmp" ]]; then
+    git -C "$clone" worktree remove --force "$main_wt" || true
+    rmdir "$tmp" 2>/dev/null || true
+  fi
+  return "$rc"
+}
+
+# Path of the worktree that has $1's main branch checked out, or empty.
+_agentstack_clone_main_worktree() {
+  git -C "$1" worktree list --porcelain | awk '
+    /^worktree / { path = substr($0, 10) }
+    $0 == "branch refs/heads/main" { print path }'
+}
+
+# After canonical main was replaced: a clone working on another branch still has the
+# old main, and the next branch merge would bring the removed commits back. Move it,
+# unless it is checked out somewhere (realigned there) or holds commits of its own.
+_agentstack_move_stale_clone_main() {
+  local clone="$1" old_main="$2"
+  [[ -z "$(_agentstack_clone_main_worktree "$clone")" ]] || return 0
+  if git -C "$clone" merge-base --is-ancestor main "$old_main" 2>/dev/null; then
+    git -C "$clone" branch -q -f main local-sync/main
+  else
+    _agentstack_warn "agentstack: main of this clone has commits of its own; not realigned: ${clone}"
+    return 1
+  fi
+}
+
 _agentstack_push() {
   local sync_target="$1"
   local force="${2:-0}" handle_stashes="${3:-0}"
@@ -1789,7 +1848,7 @@ _agentstack_push() {
   # Linked git worktrees share canonical's repo/config, so the local-sync push
   # handoff (and origin hardening) do not apply and could corrupt canonical. Not yet
   # supported -- guard rather than do something harmful. (Full clones proceed.)
-  if _agent_session_is_linked_worktree "$best_dir"; then
+  if _agent_session_shares_canonical "$best_dir"; then
     _agentstack_err "agentstack: selected worktree is a linked git worktree (shares canonical's repo):"
     _agentstack_err "agentstack:   ${best_dir}"
     _agentstack_err "agentstack: 'agentstack sync' handoff for linked worktrees is not yet supported."
@@ -1808,16 +1867,14 @@ _agentstack_push() {
     return 0
   fi
 
-  if git -C "$best_dir" remote get-url local-sync >/dev/null 2>&1; then
-    git -C "$best_dir" remote set-url local-sync "$sync_target"
-  else
-    git -C "$best_dir" remote add local-sync "$sync_target"
-  fi
+  _agentstack_ensure_local_sync_remote "$best_dir" "$sync_target"
+  _agentstack_merge_branch_into_clone_main "$best_dir" || return 1
 
   commit=$(git -C "$best_dir" log -1 --oneline)
   echo "agentstack: ${commit}"
   echo "agentstack: ${best_dir} -> ${sync_target}"
-  git -C "$best_dir" push local-sync main
+  git -C "$best_dir" push local-sync main \
+    || { _agentstack_err "agentstack: push to canonical failed -- canonical unchanged"; return 1; }
   pushed=1
 
   # The push lands in canonical's checked-out main via receive.denyCurrentBranch=
@@ -1845,11 +1902,14 @@ _agentstack_realign_clones_after_replace() {
   local canonical="$1" origin="$2" winner="$3" old_main="$4" backup="$5"
   local clone base failed=0
 
+  git -C "$winner" fetch -q local-sync main || true
+  _agentstack_move_stale_clone_main "$winner" "$old_main" || failed=1
+
   while IFS= read -r clone; do
     [[ -n "$clone" && "$clone" != "$winner" ]] || continue
-    if _agent_session_is_linked_worktree "$clone" \
-        || [[ "$(git -C "$clone" branch --show-current 2>/dev/null)" != main ]]; then
-      _agentstack_warn "agentstack: not realigned (linked worktree, or not on main): ${clone}"
+    if _agent_session_shares_canonical "$clone" \
+        || [[ -z "$(git -C "$clone" branch --show-current 2>/dev/null)" ]]; then
+      _agentstack_warn "agentstack: not realigned (worktree of canonical, or no branch checked out): ${clone}"
       failed=1
       continue
     fi
@@ -1863,6 +1923,7 @@ _agentstack_realign_clones_after_replace() {
     if git -C "$clone" rebase -q --autostash --onto local-sync/main "$base"; then
       git -C "$clone" submodule update --recursive >/dev/null 2>&1 || true
       _agentstack_info "agentstack: realigned session clone: ${clone}"
+      _agentstack_move_stale_clone_main "$clone" "$old_main" || failed=1
     else
       git -C "$clone" rebase --abort 2>/dev/null || true
       _agentstack_warn "agentstack: not realigned (its own commits conflict with the new main): ${clone}"
@@ -1897,12 +1958,12 @@ _agentstack_replace_from_clone() {
     _agentstack_err "agentstack: no session clone #${index} (see: agentstack list)"
     return 1
   }
-  if _agent_session_is_linked_worktree "$clone"; then
-    _agentstack_err "agentstack: session clone #${index} is a linked git worktree (not supported): ${clone}"
+  if _agent_session_shares_canonical "$clone"; then
+    _agentstack_err "agentstack: session clone #${index} is a linked worktree of canonical (not supported): ${clone}"
     return 1
   fi
-  if [[ "$(git -C "$clone" branch --show-current)" != main ]]; then
-    _agentstack_err "agentstack: session clone #${index} is not on main: ${clone}"
+  if [[ -z "$(git -C "$clone" branch --show-current)" ]]; then
+    _agentstack_err "agentstack: session clone #${index} has no branch checked out: ${clone}"
     return 1
   fi
   if [[ -f "${clone}/.agentstack-bump" ]]; then
@@ -1924,7 +1985,7 @@ _agentstack_replace_from_clone() {
   git -C "$clone" fetch -q local-sync main \
     || { _agentstack_err "agentstack: fetch local-sync/main failed in session clone"; return 1; }
   old_main=$(git -C "$clone" rev-parse local-sync/main) || return 1
-  new_main=$(git -C "$clone" rev-parse main) || return 1
+  new_main=$(git -C "$clone" rev-parse HEAD) || return 1
   if [[ "$old_main" == "$new_main" ]]; then
     _agentstack_info "agentstack: nothing to do -- canonical already matches session clone #${index}"
     return 0
@@ -2129,6 +2190,7 @@ _agentstack_drop_upstream() {
   while IFS= read -r cand; do
     [[ -n "$cand" ]] || continue
     [[ "$cand" == "$here" ]] && continue
+    _agent_session_is_shared_clone "$cand" && continue
     t=$(git -C "$cand" log -1 --format=%ct 2>/dev/null) || continue
     if [[ "$t" -gt "$best_t" ]]; then
       best_t=$t
@@ -2138,7 +2200,7 @@ _agentstack_drop_upstream() {
 
   if [[ -z "$best" ]]; then
     _agentstack_err "agentstack drop: no agentstack session clone found (origin: $as_origin)"
-    _agentstack_err "agentstack drop:   create one (grok/claude worktree, then 'agentstack adopt') and retry"
+    _agentstack_err "agentstack drop:   create one ('agentstack new <branch>' in the agentstack repo) and retry"
     return 1
   fi
 
@@ -2171,6 +2233,34 @@ _agentstack_drop_upstream() {
   return 0
 }
 
+# A shared clone holds the branches of every session, so it can only go when no
+# worktree uses it and every branch has landed.
+_agentstack_drop_check_shared_clone() {
+  local clone="$1" canonical="$2" ref sha others
+  others=$(git -C "$clone" worktree list --porcelain | grep '^worktree ' | tail -n +2)
+  if [[ -n "$others" ]]; then
+    _agentstack_err "agentstack drop: the shared clone is still used by these worktrees; remove them first:"
+    while IFS= read -r ref; do _agentstack_err "agentstack drop:   ${ref#worktree }"; done <<< "$others"
+    return 1
+  fi
+  while read -r sha ref; do
+    git -C "$canonical" merge-base --is-ancestor "$sha" main 2>/dev/null && continue
+    _agentstack_err "agentstack drop: the shared clone has a branch not yet in canonical: ${ref}"
+    return 1
+  done < <(git -C "$clone" for-each-ref --format='%(objectname) %(refname:short)' refs/heads)
+  return 0
+}
+
+# Session clones for origin $1 without the shared clone, which bulk removal
+# (drop, trim) must never touch.
+_agentstack_removable_clones_list() {
+  local clone
+  while IFS= read -r clone; do
+    [[ -n "$clone" ]] || continue
+    _agent_session_is_shared_clone "$clone" || printf '%s\n' "$clone"
+  done < <(agent_session_clones_list "$1")
+}
+
 # Archive and remove one session clone; roll dirty work into survivor when set.
 _agentstack_drop_session_clone() {
   local clone="$1" survivor="$2" canonical="$3"
@@ -2184,6 +2274,10 @@ _agentstack_drop_session_clone() {
     _agentstack_err "agentstack drop:   ${clone}"
     _agentstack_err "agentstack drop: session clones have a .git directory; see: agentstack list"
     return 1
+  fi
+
+  if _agent_session_is_shared_clone "$clone"; then
+    _agentstack_drop_check_shared_clone "$clone" "$canonical" || return 1
   fi
 
   if detail=$(_agentstack_clone_active_agent_session_detail "$clone"); then
@@ -2240,7 +2334,7 @@ _agentstack_drop_all() {
     return 1
   }
 
-  mapfile -t clones < <(agent_session_clones_list "$origin")
+  mapfile -t clones < <(_agentstack_removable_clones_list "$origin")
   if [[ ${#clones[@]} -eq 0 ]]; then
     _agentstack_info "agentstack drop: no session clones for ${repo_name}"
     return 0
@@ -2344,7 +2438,7 @@ agentstack_drop() {
   }
   clone=$(readlink -f "$clone")
 
-  mapfile -t clones < <(agent_session_clones_list "$origin")
+  mapfile -t clones < <(_agentstack_removable_clones_list "$origin")
   agent=$(_agentstack_session_agent_kind "$clone")
   head=$(git -C "$clone" rev-parse --short HEAD 2>/dev/null || echo '?')
 
@@ -2368,7 +2462,7 @@ agentstack_drop() {
 
   # Hard interactive gate: dropping the LAST agent session for the repo always
   # requires an explicit y, even with --force (no clones would remain otherwise).
-  if [[ ${#clones[@]} -eq 1 ]]; then
+  if [[ ${#clones[@]} -le 1 ]]; then
     local confirm=""
     if { exec 3</dev/tty; } 2>/dev/null; then
       read -r -p "agentstack drop: this is the LAST agent session for ${repo_name}. Drop it? [y/N] " confirm <&3
@@ -2440,8 +2534,8 @@ EOF
 
 # agentstack adopt [--grok|--claude] [--title T] [PATH] -- make an agent-created worktree
 # agentstack-aware: write its .agentstack.env (derived from canonical) and align it via
-# init_*_session.sh. agentstack does NOT create worktrees -- grok/claude do, under their own
-# ~/.grok/worktrees / ~/.claude/worktrees. Idempotent. PATH defaults to pwd.
+# init_*_session.sh. For worktrees the agents created under their own ~/.grok/worktrees /
+# ~/.claude/worktrees; 'agentstack new' sessions need no adopt. Idempotent. PATH defaults to pwd.
 agentstack_adopt() {
   local agent="" canonical canonical_arg="" origin canonical_origin script_dir worktree gitdir
   local title="" path_arg=""
@@ -2533,13 +2627,120 @@ agentstack_adopt() {
   script_dir="${_AGENTSTACK_ALIASES_LIB_DIR}/.."
   "${script_dir}/init_agent_session.sh" "--${agent}" "$worktree" || return 1
   _agentstack_ok "agentstack adopt: ${agent} worktree ready: ${worktree}"
-  if _agent_session_is_linked_worktree "$worktree"; then
+  if _agent_session_shares_canonical "$worktree"; then
     _agentstack_warn "agentstack adopt: this is a linked git worktree (shares canonical's repo);"
     _agentstack_warn "agentstack adopt:   'agentstack sync' handoff for linked worktrees is not yet supported --"
     _agentstack_warn "agentstack adopt:   land its branch into canonical main manually for now."
   else
     _agentstack_info "agentstack adopt: land its commits into canonical with 'agentstack sync' (run from canonical)"
   fi
+}
+
+# Print the shared clone's path for canonical $1, creating it if needed. All messages
+# go to stderr. It is built in a temp dir and renamed into place, so another session
+# never sees a half-made clone.
+_agentstack_shared_clone_ensure() {
+  local canonical="$1" origin="$2" dest tmp owner
+  dest="${AGENTSTACK_SHARED_CLONES_DIR}/$(basename "$canonical")"
+
+  if [[ ! -e "$dest" ]]; then
+    mkdir -p "$AGENTSTACK_SHARED_CLONES_DIR"
+    tmp=$(mktemp -d "${HOME}/.agentstack/new-clone.XXXXXX") || return 1
+    _agentstack_info "agentstack new: cloning ${canonical} -> ${dest}" >&2
+    if ! git clone --quiet --origin local-sync --branch main "$canonical" "${tmp}/clone" >&2 \
+        || ! git -C "${tmp}/clone" remote add origin "$origin" \
+        || ! git -C "${tmp}/clone" remote set-url --push origin DISABLED; then
+      rm -rf "$tmp"
+      _agentstack_err "agentstack new: could not clone ${canonical} (does it have a main branch?)"
+      return 1
+    fi
+    # Claude Code's own worktree feature creates worktrees inside the repo.
+    printf '/.claude/worktrees/\n' >> "${tmp}/clone/.git/info/exclude"
+    # A concurrent 'agentstack new' may have won the race; its clone is checked below.
+    mv -T "${tmp}/clone" "$dest" 2>/dev/null || true
+    rm -rf "$tmp"
+  fi
+
+  owner=$(git -C "$dest" remote get-url local-sync 2>/dev/null) || owner=""
+  if [[ ! -d "${dest}/.git" || -z "$owner" || "$(readlink -f "$owner")" != "$canonical" ]]; then
+    _agentstack_err "agentstack new: ${dest} exists but is not a clone of ${canonical}"
+    _agentstack_err "agentstack new:   it belongs to: ${owner:-(unknown)}"
+    return 1
+  fi
+  printf '%s\n' "$dest"
+}
+
+# agentstack new [BRANCH] [--grok|--claude] [--title T] -- create the shared clone of
+# the canonical repo at pwd (once), and with BRANCH a session worktree on that branch.
+agentstack_new() {
+  local -a _agentstack_argv
+  local agent="" title="" branch="" canonical origin shared worktree
+
+  if _agentstack_help_requested "${1:-}"; then
+    agentstack_help_new
+    return 0
+  fi
+  _as_cli_parse_global_flags _agentstack_argv "$@" || return 1
+  set -- "${_agentstack_argv[@]}"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --grok|--claude) agent="${1#--}" ;;
+      --title)
+        [[ $# -gt 1 ]] || { _agentstack_err "agentstack new: --title requires a value"; return 1; }
+        title="$2"; shift ;;
+      --title=*) title="${1#--title=}" ;;
+      -*) _agentstack_err "agentstack new: unknown option: $1"; return 1 ;;
+      *)
+        [[ -z "$branch" ]] || { _agentstack_err "agentstack new: unexpected extra argument: $1"; return 1; }
+        branch="$1" ;;
+    esac
+    shift
+  done
+  if [[ -z "$branch" && -n "${agent}${title}" ]]; then
+    _agentstack_err "agentstack new: --grok, --claude and --title need a BRANCH"
+    return 1
+  fi
+  if [[ -n "$branch" ]]; then
+    if [[ "$branch" == main ]] || ! git check-ref-format --branch "$branch" >/dev/null 2>&1; then
+      _agentstack_err "agentstack new: not a usable branch name: ${branch}"
+      return 1
+    fi
+    [[ -n "$agent" || -z "${CLAUDECODE:-}" ]] || agent=claude
+    [[ -n "$agent" ]] || { _agentstack_err "agentstack new: pass --grok or --claude"; return 1; }
+  fi
+
+  canonical=$(_agentstack_resolve_sync_target "") || return 1
+  origin=$(git -C "$canonical" remote get-url origin 2>/dev/null) || {
+    _agentstack_err "agentstack new: canonical has no origin remote: ${canonical}"
+    return 1
+  }
+  shared=$(_agentstack_shared_clone_ensure "$canonical" "$origin") || return 1
+  _agentstack_ok "agentstack new: shared clone: ${shared}"
+  if [[ -z "$branch" ]]; then
+    _agentstack_info "agentstack new: start a session on its own branch with: agentstack new <branch> --claude|--grok"
+    return 0
+  fi
+
+  if git -C "$shared" show-ref --verify --quiet "refs/heads/${branch}"; then
+    _agentstack_err "agentstack new: branch already exists in the shared clone: ${branch}"
+    _agentstack_err "agentstack new:   its worktree, if any, is shown by: git -C '${shared}' worktree list"
+    return 1
+  fi
+  worktree="${AGENTSTACK_SESSION_WORKTREES_DIR}/$(basename "$canonical")/${branch}"
+  git -C "$shared" fetch -q local-sync main \
+    || { _agentstack_err "agentstack new: cannot fetch canonical main"; return 1; }
+  git -C "$shared" worktree add --quiet --no-track -b "$branch" "$worktree" local-sync/main \
+    || { _agentstack_err "agentstack new: could not create worktree: ${worktree}"; return 1; }
+
+  _agentstack_adopt_write_env "$canonical" "$worktree" "$origin" "$title"
+  if ! "${_AGENTSTACK_ALIASES_LIB_DIR}/../init_agent_session.sh" "--${agent}" "$worktree"; then
+    # Nothing has been worked on yet, so undo; the same name can then be retried.
+    git -C "$shared" worktree remove --force "$worktree" && git -C "$shared" branch -q -D "$branch"
+    _agentstack_err "agentstack new: session align failed; removed ${worktree}"
+    return 1
+  fi
+  _agentstack_ok "agentstack new: ${agent} session ready on branch ${branch}: ${worktree}"
+  _agentstack_info "agentstack new: land its commits into canonical with 'agentstack sync' (run from canonical)"
 }
 
 # agentstack discover [--adopt] -- from canonical pwd, list agent worktrees for this repo
@@ -2571,11 +2772,13 @@ agentstack_discover() {
   _agentstack_info "agentstack discover: ${repo_name} -- agent worktrees under: ${AGENT_SESSION_CLONE_PARENT}"
   mapfile -t clones < <(agent_session_clones_list "$origin")
   if [[ ${#clones[@]} -eq 0 ]]; then
-    _agentstack_info "agentstack discover: none found (grok/claude create worktrees under their own roots)"
+    _agentstack_info "agentstack discover: none found (start one with: agentstack new <branch>)"
     return 0
   fi
   for clone in "${clones[@]}"; do
-    if [[ -f "${clone}/.agentstack.env" ]]; then
+    if _agent_session_is_shared_clone "$clone"; then
+      _agentstack_info "agentstack discover:   [shared]    ${clone}"
+    elif [[ -f "${clone}/.agentstack.env" ]]; then
       _agentstack_info "agentstack discover:   [adopted]   ${clone}"
     else
       n_unadopted=$((n_unadopted + 1))
@@ -2608,6 +2811,7 @@ _agentstack_up_trim_load_env() {
   # reads it with sed instead.
   # shellcheck source=/dev/null
   source <(grep -v '^[[:space:]]*ACTIVE_GUARD_PGREP=' "$env_file")
+  agent_session_clone_parents_normalize
   return 0
 }
 
@@ -2623,7 +2827,7 @@ _agentstack_up_trim_guard() {
 }
 
 _agentstack_up_trim_clone_mtime() {
-  stat -c %Y "$1/.git" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0
+  stat -c %Y "$(_agent_session_gitdir "$1")" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0
 }
 
 _agentstack_up_trim_clone_dirty() {
@@ -2765,6 +2969,21 @@ _agentstack_up_trim_build_kept_set() {
   done
 }
 
+# Unregister and delete an archived session worktree, and its branch once landed.
+_agentstack_remove_clone_worktree() {
+  local worktree="$1" root branch
+  root=$(_agent_session_repo_root "$worktree") || return 1
+  branch=$(git -C "$worktree" branch --show-current)
+  git -C "$root" worktree remove --force "$worktree" || return 1
+  [[ -n "$branch" && "$branch" != main ]] || return 0
+  git -C "$root" fetch -q local-sync main || true
+  if git -C "$root" merge-base --is-ancestor "$branch" local-sync/main; then
+    git -C "$root" branch -q -D "$branch"
+  else
+    _agentstack_warn "agentstack: kept branch ${branch} in ${root} (not in canonical)"
+  fi
+}
+
 _agentstack_up_trim_archive_clone() {
   local clone="$1" archive_dir="$2" dry_run="$3"
   local parent base harness shortsha datestamp dest tarball detail
@@ -2772,8 +2991,8 @@ _agentstack_up_trim_archive_clone() {
   clone=$(readlink -f "$clone")
   parent=$(dirname "$clone")
   base=$(basename "$clone")
-  [[ -d "${clone}/.git" ]] || {
-    echo "agentstack up trim:   ERROR ${clone} has no .git directory -- refusing" >&2
+  [[ -d "${clone}/.git" ]] || _agent_session_is_clone_worktree "$clone" || {
+    echo "agentstack up trim:   ERROR ${clone} is not a session clone or a worktree of one -- refusing" >&2
     return 1
   }
 
@@ -2812,7 +3031,11 @@ _agentstack_up_trim_archive_clone() {
     echo "agentstack up trim:   ERROR missing archive ${tarball} -- refusing rm" >&2
     return 1
   }
-  rm -rf "$clone"
+  if _agent_session_is_clone_worktree "$clone"; then
+    _agentstack_remove_clone_worktree "$clone" || return 1
+  else
+    rm -rf "$clone"
+  fi
   echo "agentstack up trim:   pruned ${clone} -> ${tarball}"
   return 0
 }
@@ -2863,6 +3086,7 @@ _agentstack_up_trim_one() {
 
   while IFS= read -r clone; do
     [[ -n "$clone" ]] || continue
+    _agent_session_is_shared_clone "$clone" && continue
     all_clones_list+=("$(readlink -f "$clone")")
   done < <(_agentstack_session_clones_for_consumer "$name")
 
@@ -2903,7 +3127,7 @@ _agentstack_up_trim_one() {
   echo "agentstack up trim: rollover target: newest mtime in kept set"
   echo "agentstack up trim: session clones (${#all_clones_list[@]}):"
   for clone in "${all_clones_list[@]}"; do
-    head=$(git -C "$clone" log -1 --oneline main 2>/dev/null || echo "(no commits)")
+    head=$(git -C "$clone" log -1 --oneline 2>/dev/null || echo "(no commits)")
     markers=""
     _agentstack_up_trim_clone_dirty "$clone" && markers="${markers} dirty"
     _agentstack_up_trim_clone_unlanded "$clone" "$canonical" && markers="${markers} unlanded"
@@ -3203,10 +3427,10 @@ _agentstack_publish_busy_sessions() {
 # shows in git status, is never committed, and survives reset --hard + clean -fd.
 _agentstack_publish_flag_clone() {
   local clone="$1" sha="$2"
-  local exclude="${clone}/.git/info/exclude"
-  local flag="${clone}/.agentstack-bump"
+  local exclude flag="${clone}/.agentstack-bump"
 
-  mkdir -p "${clone}/.git/info"
+  exclude=$(git -C "$clone" rev-parse --path-format=absolute --git-path info/exclude) || return 1
+  mkdir -p "$(dirname "$exclude")"
   grep -qxF '/.agentstack-bump' "$exclude" 2>/dev/null \
     || printf '/.agentstack-bump\n' >> "$exclude"
 
@@ -3268,6 +3492,8 @@ agentstack_publish()
       n_flag=0
       while IFS= read -r clone; do
         [[ -n "$clone" ]] || continue
+        # No agent works in the shared clone, so nobody would ever clear the flag.
+        _agent_session_is_shared_clone "$clone" && continue
         _agentstack_publish_flag_clone "$clone" "$sub_sha"
         n_flag=$((n_flag + 1))
       done < <(_agentstack_session_clones_for_consumer "$name")

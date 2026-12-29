@@ -80,7 +80,8 @@ toggle() {
 # canonical repo; in a clone it must be a strict no-op, because auto-committing
 # there would create commits that fight session alignment (canonical always wins).
 # Signals (any one is decisive):
-#   - the repo lives under an AGENT_SESSION_CLONE_PARENT (~/.claude|.grok/worktrees);
+#   - the repo lives under an AGENT_SESSION_CLONE_PARENT (~/.agentstack/clones,
+#     ~/.agentstack/worktrees, ~/.claude/worktrees, ~/.grok/worktrees);
 #   - its .agentstack.env names a CANONICAL_LOCAL_REPO that is some OTHER path;
 #   - an agentstack session-init marker sits in its git dir.
 is_agent_session_clone() {
@@ -88,6 +89,7 @@ is_agent_session_clone() {
   rp="$(readlink -f "$repo" 2>/dev/null || printf '%s' "$repo")"
 
   parents="${AGENT_SESSION_CLONE_PARENT:-${HOME}/.claude/worktrees:${HOME}/.grok/worktrees}"
+  parents="${parents}:${HOME}/.agentstack/clones:${HOME}/.agentstack/worktrees"
   local IFS=:
   for base in $parents; do
     [[ -n "$base" ]] || continue

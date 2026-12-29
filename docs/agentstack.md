@@ -25,13 +25,15 @@ agentstack sync --stashes  # opt in: prompt to move canonical stashes to session
 agentstack sync --session-clone=1  # session clone #1 wins over canonical (prompts)
 agentstack sync all        # align every session clone behind canonical
 agentstack sync all --dry-run
+agentstack new             # create the shared clone ~/.agentstack/clones/<repo> (once)
+agentstack new <branch> --claude  # session branch + worktree in it (or --grok)
 agentstack adopt           # make an agent-created worktree agentstack-aware (write env + align)
 agentstack adopt --grok    # force Grok (overrides path/marker inference)
 agentstack adopt --claude  # force Claude Code
 agentstack discover        # list agent worktrees for this repo + adopt status
 agentstack discover --adopt  # adopt every unadopted worktree found
-# agentstack does NOT create worktrees. grok/claude create their own under
-# ~/.grok/worktrees and ~/.claude/worktrees; adopt/discover make them agentstack-aware.
+# adopt/discover are for worktrees grok/claude created themselves under
+# ~/.grok/worktrees and ~/.claude/worktrees; 'agentstack new' sessions need neither.
 agentstack drop            # archive all session clones except #1 (collapse into one)
 agentstack drop <n>        # archive and remove session clone #n (see agentstack list)
 agentstack drop <src>      # from consumer clone: copy generic work upstream
@@ -69,7 +71,7 @@ session clone (ahead/behind canonical), and which clone is selected.
 
 **`agentstack up --sync`** -- full human handoff in one step: `agentstack sync`, then publish to `origin/main`. This is what plain `agentstack up` used to do before `--sync` was split out.
 
-**`-f` / `--force`** (on `agentstack sync` / `agentstack up --sync`) -- among session clones for the repo, ignore any initialized **before** the last successful `agentstack sync` (tracked in the canonical repo as `.git/agentstack-ask-last`). Among the remaining clones, pick the one **farthest ahead of canonical** (tie: newest commit on `main`). Use when you started a fresh session after the previous agentstack and an older session clone still exists on disk. Requires `--sync` on `agentstack up` (these flags configure the handoff step).
+**`-f` / `--force`** (on `agentstack sync` / `agentstack up --sync`) -- among session clones for the repo, ignore any initialized **before** the last successful `agentstack sync` (tracked in the canonical repo as `.git/agentstack-ask-last`). Among the remaining clones, pick the one **farthest ahead of canonical** (tie: newest `HEAD` commit), merges its checked-out branch into its clone's `main`, and pushes that `main`. A merge conflict stops the handoff with canonical unchanged. Each run lands one session. Use when you started a fresh session after the previous agentstack and an older session clone still exists on disk. Requires `--sync` on `agentstack up` (these flags configure the handoff step).
 
 **`--stashes`** -- opt in to canonical stash prompts during handoff. Works with `agentstack sync` and `agentstack up --sync` (e.g. `agentstack sync --stashes`, `agentstack up --sync --stashes`, `agentstack sync -f --stashes`). Requires `--sync` on `agentstack up`.
 
@@ -96,7 +98,9 @@ The loop is per-consumer resilient: one failure (update, commit, or push) is log
 |------|------|
 | Canonical local repo | `CANONICAL_LOCAL_REPO` in `.agentstack.env` (defaults to the repo root) |
 | Project-roots search | `AGENTSTACK_PROJECT_ROOTS` (colon-separated dirs holding `<name>/`) |
-| Session clones | `~/.claude/worktrees/<name>/*` |
+| Shared clone (one per repo, stays on `main`) | `~/.agentstack/clones/<name>` |
+| Sessions | `~/.agentstack/worktrees/<name>/<branch>` |
+| Agent-created sessions | `~/.claude/worktrees/<name>/*` |
 | | `~/.grok/worktrees/<name>/*` |
 
 Session clones are matched by `origin` URL so repos cannot cross-contaminate. Handoff selects the clone **farthest ahead of canonical** (tie: newest commit on `main`). Session clones must never stay behind canonical -- `agentstack sync` auto-syncs them before handoff; use `agentstack sync all` to align every clone manually from canonical pwd. Canonical must not lag `origin/main`; `agentstack sync` warns and prompts to ff-only merge if it does.
@@ -104,7 +108,7 @@ Session clones are matched by `origin` URL so repos cannot cross-contaminate. Ha
 ## Guards
 
 `agentstack sync`, `agentstack up`, `agentstack publish`, and `agentstack adopt` refuse to run with pwd inside an agent
-session clone (`~/.claude/worktrees/*`, `~/.grok/worktrees/*`) -- these are human-only
+session clone (anything under `AGENT_SESSION_CLONE_PARENT`) -- these are human-only
 commands, run from the canonical local repo. `agentstack up trim` is exempt (see
 [agentstack up trim](#agentstack-up-trim-consolidate-and-prune)); read-only commands (`status`, `info`,
 `list`, `discover`, `drop`) also work from a session clone.

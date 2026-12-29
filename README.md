@@ -45,7 +45,7 @@ git clone --recurse-submodules git@github.com:farscapian/<your-project>.git
 
 ## Agent session workflow (summary)
 
-1. **New session** -- grok/claude create a worktree under their own root (`~/.grok/worktrees`, `~/.claude/worktrees`); make it agentstack-aware with `agentstack adopt <path>` (or `agentstack discover --adopt`)
+1. **New session** -- `agentstack new <branch> --claude` (or `--grok`) creates a branch and worktree in the shared clone under `~/.agentstack`
 2. **Work** -- agent edits only its session worktree, never the canonical local repo
 3. **Handoff** -- human runs `agentstack sync` (or `agentstack up`) from `~/.bash_aliases`; agents never `git push origin`
 
@@ -72,6 +72,7 @@ Entry point: [`agentstack.sh`](agentstack.sh). After [`scripts/install-shell-ali
 
 | Command | Description |
 |---------|-------------|
+| `agentstack new [BRANCH]` | Create the shared agent clone; with BRANCH, a session worktree on that branch (`--grok`/`--claude`) |
 | `agentstack adopt [PATH]` | Make an agent-created worktree agentstack-aware (write env + align); `--grok`/`--claude` force the agent |
 | `agentstack discover [--adopt]` | List agent worktrees for this repo + adopt status; `--adopt` provisions unadopted ones |
 | `agentstack list` | List session worktrees for this project (by origin URL) |
@@ -111,19 +112,15 @@ See [`docs/agentstack.md`](docs/agentstack.md) for guards, trim/archive rules, a
 
 ### Starting a session (template or host project)
 
-Let the agent create its worktree in its own default location, then adopt it:
-
 ```bash
-# 1. Create a worktree the agent's way (under ~/.grok/worktrees or ~/.claude/worktrees)
-grok --worktree          # or Claude Code's worktree feature
-
-# 2. From the canonical repo, make it agentstack-aware:
 cd ~/Sync/mini_projects/agentstack   # or your host project canonical
-agentstack discover --adopt     # or: agentstack adopt ~/.claude/worktrees/<name>
+agentstack new my-feature --claude   # or --grok
+cd ~/.agentstack/worktrees/agentstack/my-feature   # start the agent here
 ```
 
-`agentstack adopt` writes `.agentstack.env` (derived from canonical), aligns the
-worktree to canonical `main`, and readies it for agent work. Works for the
+All sessions of a repo share one clone, `~/.agentstack/clones/<repo>`; each works on
+its own branch in its own worktree. Worktrees that an agent created itself (under
+`~/.grok/worktrees` or `~/.claude/worktrees`) still work: run `agentstack adopt <path>`. Works for the
 agentstack template repo itself (no `.agentstack.env` at canonical).
 
 ## Branding

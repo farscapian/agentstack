@@ -1,0 +1,43 @@
+agentstack new -- create the shared agent clone, and a session branch in it
+
+Usage:
+  agentstack new
+  agentstack new <branch> --claude
+  agentstack new <branch> --grok
+  agentstack new <branch> --claude --title "TITLE"
+
+Pwd-oriented: cd to the canonical repo first ('agent new' is the same command).
+Also works from inside a session, so an agent can start its own branch.
+
+Without <branch>, creates the shared clone of the canonical repo if it does not
+exist yet:
+
+  ~/.agentstack/clones/<repo>
+
+With <branch>, also creates that branch from canonical main, in its own git
+worktree of the shared clone, and aligns it (init_*_session.sh):
+
+  ~/.agentstack/worktrees/<repo>/<branch>
+
+Start the agent there. The shared clone itself stays on main; do not work in it.
+'agentstack sync' merges the session's branch into the shared clone's main, then
+hands main to canonical. No 'agentstack adopt' is needed.
+
+For automated tests, use a throwaway worktree with a detached HEAD. agentstack
+ignores those (never listed, synced, or auto-committed). From a session:
+
+  t=~/.agentstack/worktrees/<repo>/test-$$
+  git worktree add --detach "$t" HEAD
+  (cd "$t" && <run the tests>)
+  git worktree remove --force "$t"
+
+Only committed work is in the test worktree, so commit first.
+
+Options:
+  --grok, --claude    Which agent will use the session. Defaults to claude when
+                      run by Claude Code; otherwise required with <branch>.
+  --title TITLE       Session title shown in 'agentstack list'
+
+Help:
+  agentstack new help
+  agentstack help new

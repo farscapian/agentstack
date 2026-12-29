@@ -294,7 +294,7 @@ WHEN HUMAN SAYS "sync" or "agentstack sync"
 ================================================================================
 Suggested first message to paste into the agent:
 ================================================================================
-New session. init_grok_session.sh complete (session align) -- on main at ${COMMIT}.
+New session. init_grok_session.sh complete (session align) -- on ${BRANCH} at ${COMMIT}.
 
 Task: <your task in one sentence>
 Read: ${GENERIC_GUIDANCE_DIR}/workflow.md, ${PROJECT_GUIDANCE_DIR}/<pick-one-or-two>.md

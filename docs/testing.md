@@ -20,6 +20,20 @@ find . -name "*.sh" -type f ! -path "./.git/*" ! -path "./docs/*" -print0 | xarg
 - [ ] No backup archives or secrets in staged files
 - [ ] No generated output with credentials committed
 
+### Automated tests: use a separate worktree
+
+Run test suites in a throwaway worktree with a detached `HEAD`, so test output and
+leftover files never mix with your edits or another agent's. agentstack ignores
+detached worktrees of the shared clone: they are not listed, synced, or auto-committed.
+
+```bash
+# From your session worktree; commit first, only committed work is tested
+t=~/.agentstack/worktrees/<project>/test-$$
+git worktree add --detach "$t" HEAD
+(cd "$t" && ./run-tests.sh)
+git worktree remove --force "$t"
+```
+
 ### Integration testing
 
 Run against real hardware or infrastructure when the change affects:

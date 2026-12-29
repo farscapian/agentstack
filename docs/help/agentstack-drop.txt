@@ -5,7 +5,7 @@ Three modes (disambiguated by argument shape and pwd):
 1) Collapse to one session clone (canonical pwd, no args)
 
 Run from the canonical local repo. Archives and removes every session clone
-except #1 (newest commit on main). Dirty work from dropped clones rolls into #1.
+except #1 (newest commit). The shared clone (~/.agentstack/clones/<repo>) is kept. Dirty work from dropped clones rolls into #1.
 Prompts for confirmation when more than one clone would be removed.
 
 Usage:
@@ -19,7 +19,9 @@ Refuses clones with an active grok/claude session (quit the session first).
 
 Index matches agentstack list / agentstack status (# column, newest clone = 1). Archives to a
 verified .tar.gz first (HARD RULE), then removes the clone directory. Dirty work
-rolls into another session clone when one exists.
+rolls into another session clone when one exists. For an 'agentstack new' session,
+its branch is deleted too. The shared clone itself is refused while any worktree
+uses it or any of its branches is not in canonical.
 
 Usage:
   agentstack drop <n>

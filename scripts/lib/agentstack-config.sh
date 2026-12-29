@@ -2,6 +2,9 @@
 # Load .agentstack.env from a host project repo root.
 # Sourced by init scripts; do not execute directly.
 
+# shellcheck source=scripts/lib/session-clones.sh
+source "$(dirname "${BASH_SOURCE[0]}")/session-clones.sh"
+
 agentstack_load_config() {
   local start_dir="${1:-}"
   local dir config_file top
@@ -127,11 +130,9 @@ agentstack_apply_defaults() {
     return 1
   }
 
-  # Colon-separated parent dirs under which agent session worktrees live -- the
-  # agents' own defaults (~/.claude/worktrees, ~/.grok/worktrees). Single source of
-  # truth for both the init scripts and agentstack's worktree discovery (which matches by
-  # git origin URL -- no project-specific subdir naming assumed).
-  AGENT_SESSION_CLONE_PARENT="${AGENT_SESSION_CLONE_PARENT:-${HOME}/.claude/worktrees:${HOME}/.grok/worktrees}"
+  # Colon-separated parent dirs under which agent sessions live. The .agentstack.env
+  # just loaded may have replaced the value, so normalize it again (session-clones.sh).
+  agent_session_clone_parents_normalize
 
   return 0
 }
@@ -373,13 +374,12 @@ agentstack_missing_stop_autocommit_hook() {
 agentstack_drop_bump_flag() {
   local root="$1" headline="$2" extra="${3:-}"
   local flag="${root}/.agentstack-bump"
-  local exclude="${root}/.git/info/exclude"
+  local exclude
 
   [[ -f "$flag" ]] && return 1
-  # Full-clone worktrees have a .git directory; skip the exclude quietly on the
-  # niche linked-worktree case (.git is a gitfile), where handoff is manual.
-  if [[ -d "${root}/.git" ]]; then
-    mkdir -p "${root}/.git/info"
+  # A linked worktree reads info/exclude from its main repo; git resolves which.
+  if exclude=$(git -C "$root" rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null); then
+    mkdir -p "$(dirname "$exclude")"
     grep -qxF '/.agentstack-bump' "$exclude" 2>/dev/null \
       || printf '/.agentstack-bump\n' >> "$exclude"
   fi

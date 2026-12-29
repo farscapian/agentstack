@@ -6,8 +6,9 @@ Usage:
 
 Pwd-oriented: cd to the canonical repo, then run agentstack discover. Lists every agent
 session worktree whose origin URL matches this canonical (searching
-AGENT_SESSION_CLONE_PARENT: ~/.claude/worktrees, ~/.grok/worktrees), and marks
-each [adopted] (has .agentstack.env) or [unadopted] (not yet agentstack-aware).
+AGENT_SESSION_CLONE_PARENT: ~/.agentstack/clones, ~/.agentstack/worktrees,
+~/.claude/worktrees, ~/.grok/worktrees), and marks
+each [shared] (the shared clone), [adopted] (has .agentstack.env) or [unadopted] (not yet agentstack-aware).
 
 Use this when grok/claude created a worktree that agentstack does not yet recognize.
 

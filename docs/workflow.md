@@ -43,17 +43,21 @@ Substitute `<project>` = `PROJECT_NAME`, `<display>` = `DISPLAY_NAME`, and `<can
 | Role | Path |
 |------|------|
 | Canonical local repo (CLI + daily use) | `<canonical>` on branch `main` (`CANONICAL_LOCAL_REPO`; defaults to the repo root) |
-| Agent session worktrees (Grok + Claude) | `~/.grok/worktrees/*`, `~/.claude/worktrees/*` (created by the agents; adopt with `agentstack adopt`) |
+| Shared agent clone | `~/.agentstack/clones/<repo>` on branch `main` (created by `agentstack new`; nobody works in it directly) |
+| Agent sessions (Grok + Claude) | `~/.agentstack/worktrees/<repo>/<branch>` (created by `agentstack new <branch>`) |
+| Agent-created sessions | `~/.grok/worktrees/*`, `~/.claude/worktrees/*` (adopt with `agentstack adopt`) |
 | Generic agent guidance | `<repo>/docs/` |
 | Project agent guidance | `<repo>/docs/` |
 | CONSUMER-ACTION watermark | `<repo>/.agentstack-action-seen` (tracked; consumer only) |
 | Dropit ledger | `<repo>/.agentstack-dropits` (tracked; consumer only) |
 
-**agentstack does not create worktrees.** Grok and Claude Code create their own session worktrees under their default roots (`~/.grok/worktrees`, `~/.claude/worktrees`). A worktree may be an independent full clone (`.git` is a directory) or a linked `git worktree` of canonical (`.git` is a gitfile); agentstack supports both. Make one agentstack-aware with **`agentstack adopt <path>`** (writes `.agentstack.env` + aligns it); list unrecognized ones with **`agentstack discover`**.
+**One clone, one branch per agent.** `agentstack new` creates a single shared clone of canonical per repo. `agentstack new <branch> --claude|--grok` gives an agent its own branch in its own worktree of that clone, so agents never share a working tree. `agentstack sync` merges the session's branch into the shared clone's `main`, then hands `main` to canonical.
 
-**Matching:** `agentstack` matches a worktree to its canonical repo by **git origin URL**, searching under `AGENT_SESSION_CLONE_PARENT` (default `~/.claude/worktrees:~/.grok/worktrees`). The folder name carries no meaning -- no directory-naming scheme is assumed.
+**Tests** run in a separate worktree with a detached `HEAD`, which agentstack ignores. See [testing.md](testing.md).
 
-**Note:** the old `ass new` command and the unified `~/.ass/worktrees/` location are retired. `agentstack sync` handoff currently supports full-clone worktrees; linked worktrees are discovered/adopted but their handoff is not yet automated (land their branch into canonical `main` manually).
+**Agent-created sessions.** Grok and Claude Code can still create their own under `~/.grok/worktrees` and `~/.claude/worktrees`: a full clone or a linked worktree of canonical. Make one agentstack-aware with **`agentstack adopt <path>`**; list unrecognized ones with **`agentstack discover`**. Handoff is not supported for linked worktrees of canonical (land their branch into canonical `main` manually).
+
+**Matching:** `agentstack` matches a worktree to its canonical repo by **git origin URL**, searching under `AGENT_SESSION_CLONE_PARENT` (default: the four directories above). The folder name carries no meaning -- no directory-naming scheme is assumed.
 
 - **Before testing fixes on the canonical local repo:** `git pull origin main` -- stale trees produce confusing output
 - **Handoff between trees:** `origin/main` -- humans push to origin; new sessions align from the canonical local repo
@@ -391,51 +395,22 @@ Generic rules:
 
 **Start any agent session (Grok or Claude) -- PROVISION FIRST**
 
-An agent's very first action, before any edit, is to provision its own session
-clone and work there -- never in canonical. agentstack does not create worktrees; you
-create one, then `agentstack adopt` makes it agentstack-aware and aligns it. Two supported
-worktree kinds, spelled out so nothing has to be discovered:
-
-*Native worktree (recommended when your agent has the feature)* -- shares
-canonical's origin URL, so adopt matches with no origin surgery:
+An agent's very first action, before any edit, is to provision its own session and
+work there -- never in canonical:
 
 ```bash
-# 1. Create it the agent's own way, under the agent's default root:
-grok --worktree                        # -> ~/.grok/worktrees/<name>
-#   or use Claude Code's worktree feature -> ~/.claude/worktrees/<name>
+# 1. From <canonical>, create a branch and worktree in the shared clone:
+agentstack new <branch> --claude       # or --grok
 
-# 2. Adopt + align (writes .agentstack.env, runs init_*_session.sh):
-agentstack adopt ~/.claude/worktrees/<name>   # add --grok/--claude to force the agent
-#   or, from <canonical>: agentstack discover --adopt   (adopts every new worktree)
-```
+# 2. Work there with the agent. Never edit <canonical> or the shared clone.
+cd ~/.agentstack/worktrees/<project>/<branch>
 
-*Full clone of the canonical local path* (e.g. a template-repo session where the
-native feature is not available). Its origin points at the local path; pass
-`--canonical` and `agentstack adopt` normalizes the origin to the shared URL for you --
-you do NOT need to `git remote set-url` by hand:
-
-```bash
-# 1. Clone canonical into an agent worktree root:
-git clone <canonical> ~/.claude/worktrees/$(date +%s)   # <canonical> = CANONICAL_LOCAL_REPO
-
-# 2. Adopt + align, naming canonical explicitly:
-agentstack adopt --claude --canonical <canonical> ~/.claude/worktrees/<name>
-```
-
-Then, in every case:
-
-```bash
-# 3. Confirm you are in the worktree, and re-align before your first commit:
-cd ~/.claude/worktrees/<name>
+# 3. Re-align before your first commit if canonical has moved:
 git fetch local-sync main && git merge --ff-only local-sync/main
-# 4. Work here with the agent (grok / claude). Never edit <canonical>.
 ```
 
-`AGENT_SESSION_CLONE_PARENT` (colon-separated search roots) defaults to
-`~/.claude/worktrees:~/.grok/worktrees` for discovery. `agentstack adopt` provisions an
-agent-created worktree, `agentstack discover` lists them. Note: `agentstack sync` handoff is
-automated for full-clone worktrees; a native linked worktree is adopted the same
-way, but land its branch into canonical `main` manually for now.
+For a session the agent created its own way, run `agentstack adopt <path>` instead of
+step 1 (see [Adopt an agent-created worktree](#adopt-an-agent-created-worktree)).
 
 ### Automate step 1: the SessionStart bootstrap hook (Claude Code)
 
@@ -449,10 +424,12 @@ The bootstrap is safe and idempotent:
 
 - **Already inside a session clone** -> it just confirms the path; it never spawns
   another clone.
-- **In the canonical repo** -> it reuses the newest existing session clone
+- **In the shared clone** -> it tells the agent to create its own branch with
+  `agentstack new`.
+- **In the canonical repo** -> it reuses the newest existing Claude session
   (fast-forward only -- never a hard reset, so unlanded commits and dirty work are
-  never destroyed) or, if none exists, creates one under `~/.claude/worktrees/<project>/`
-  and adopts it (origin normalized, `.agentstack.env` written, aligned).
+  never destroyed) or, if none exists, creates one with
+  `agentstack new claude-<id> --claude`. Another agent's session is never reused.
 - **Not a consumer / any error** -> it adds no context and never fails the session.
 
 It then injects the clone path as session context, so the agent works in the clone
@@ -462,7 +439,7 @@ from its first message.
 rooted there, so the clone lies outside its working directory and every read of
 a clone file would otherwise need a permission prompt (or fail outright under
 `permissions.blockReadsOutsideWorkingDirectories`). The bootstrap therefore adds
-the clone's per-project parent (e.g. `~/.claude/worktrees/<project>`, absolute)
+the clone's per-project parent (e.g. `~/.agentstack/worktrees/<project>`, absolute)
 to `permissions.additionalDirectories` in canonical's
 `.claude/settings.local.json` -- the persistent settings form of `/add-dir`.
 Using the parent covers the current clone and every later one for the project.
@@ -566,9 +543,9 @@ commit mid-session work by hand (or re-run align) until an equivalent exists.
 
 ### Configuration
 
-`AGENT_SESSION_CLONE_PARENT` is the colon-separated list of directories `agentstack` searches for session worktrees (by git origin URL). It is read from `.agentstack.env` by the init scripts and from the environment (after `source ~/.bashrc`) by `agentstack` / `agentstack up trim`. Default: `~/.claude/worktrees:~/.grok/worktrees`.
+`AGENT_SESSION_CLONE_PARENT` is the colon-separated list of directories `agentstack` searches for session worktrees (by git origin URL). It is read from `.agentstack.env` by the init scripts and from the environment (after `source ~/.bashrc`) by `agentstack` / `agentstack up trim`. Default: `~/.agentstack/clones:~/.agentstack/worktrees:~/.claude/worktrees:~/.grok/worktrees`. The two `~/.agentstack` entries are always searched, even if a configured value omits them.
 
-**agentstack does not create worktrees.** Grok/Claude create them under their own roots; `agentstack adopt <path>` writes `.agentstack.env` and aligns an agent-created worktree, and the init scripts do the alignment. `agentstack discover` lists agent worktrees for the repo and their adopt status.
+**Creating sessions:** use `agentstack new`. For worktrees Grok/Claude created under their own roots, `agentstack adopt <path>` writes `.agentstack.env` and aligns an agent-created worktree, and the init scripts do the alignment. `agentstack discover` lists agent worktrees for the repo and their adopt status.
 
 ### Removing session clones (archive first)
 
@@ -580,7 +557,7 @@ Session-clone directories are **archived, not deleted outright**. Use:
 
 Both call the same archive path: tarball under `AGENTSTACK_CLONE_ARCHIVE_DIR` (default
 `~/.agentstack/archives/<project>/agent_clones/`), verify the archive, then remove the
-source tree. There is **no** supported manual `rm -rf` of a session clone. Aligning a clone
+source tree. For an `agentstack new` session the branch is deleted as well, and the shared clone is kept. There is **no** supported manual `rm -rf` of a session clone. (Test worktrees are not sessions: remove them with `git worktree remove`.) Aligning a clone
 (`init_*_session.sh`) may `git clean -fd` *inside* an existing clone; that is not removal of
 the clone directory itself.
 
@@ -602,12 +579,13 @@ agentstack list
 Or list the agent worktree roots directly:
 
 ```bash
+git -C ~/.agentstack/clones/<project> worktree list
 ls -la "${HOME}/.claude/worktrees/" "${HOME}/.grok/worktrees/"
 ```
 
 ### Adopt an agent-created worktree
 
-agentstack does not create worktrees -- let the agent create one its own way, then adopt it:
+Prefer `agentstack new`. If the agent already created a worktree its own way, adopt it:
 
 ```bash
 # 1. Create the worktree the agent's own way, e.g.:

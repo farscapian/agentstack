@@ -87,17 +87,20 @@ All `agentstack` commands that list session clones MUST call
 
 ```bash
 origin=$(git -C "$canonical" remote get-url origin)
-agent_session_clones_list "$origin"   # newest main first; agentstack status #1 = first line
+agent_session_clones_list "$origin"   # newest HEAD commit first; agentstack status #1 = first line
 ```
 
 `agentstack sync`, `agentstack status`, `agentstack list`, handoff pick, and trim all call this same function
 with the same sort order. Do not add alternate discovery or sort paths per command.
 
-agentstack does **not** create worktrees; grok/claude create their own under
-`~/.claude/worktrees` and `~/.grok/worktrees` (the default `AGENT_SESSION_CLONE_PARENT`).
+`agentstack new` creates a shared clone in `~/.agentstack/clones` and session worktrees of
+it in `~/.agentstack/worktrees`; grok/claude may also create their own under
+`~/.claude/worktrees` and `~/.grok/worktrees`. These four are the default
+`AGENT_SESSION_CLONE_PARENT`, and the first two are always searched. The shared clone is
+listed last. Its worktrees with a detached HEAD are test worktrees and are not listed.
 Worktrees are matched by exact `origin` URL under those parents -- no directory-naming
 scheme is assumed. Both kinds qualify: a **full clone** (`.git` is a directory) and a
-**linked git worktree** (`.git` is a gitfile resolving to `<canonical>/.git/worktrees/<name>`,
+**linked git worktree** (`.git` is a gitfile resolving to `<repo>/.git/worktrees/<name>`,
 via `_agent_session_gitdir`). Nested `.agentstack` submodule checkouts
 (git dir under `.git/modules/`) are excluded. Make a worktree agentstack-aware with
 `agentstack adopt`; list unrecognized ones with `agentstack discover`.
