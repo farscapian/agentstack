@@ -14,8 +14,7 @@ agentstack_load_config() {
   while [[ "$dir" != "/" ]]; do
     config_file="${dir}/.agentstack.env"
     if [[ -f "$config_file" ]]; then
-      # shellcheck source=/dev/null
-      source "$config_file"
+      _agentstack_source_env "$config_file"
       AGENTSTACK_HOST_ROOT="$dir"
       AGENTSTACK_CONFIG_FILE="$config_file"
       return 0
@@ -25,6 +24,19 @@ agentstack_load_config() {
 
   agentstack_infer_config "$start_dir" && return 0
   return 1
+}
+
+# Source an env file, reading ACTIVE_GUARD_PGREP separately: an unquoted pattern
+# such as consumer_repo (build|flash) is a syntax error if sourced directly.
+_agentstack_source_env() {
+  local file="$1" pattern
+  # shellcheck source=/dev/null
+  source <(grep -v '^[[:space:]]*ACTIVE_GUARD_PGREP=' "$file")
+  pattern=$(sed -n 's/^[[:space:]]*ACTIVE_GUARD_PGREP=//p' "$file" | tail -n 1)
+  pattern="${pattern%\"}"; pattern="${pattern#\"}"
+  pattern="${pattern%\'}"; pattern="${pattern#\'}"
+  # shellcheck disable=SC2034  # read by the init_*_session.sh callers
+  ACTIVE_GUARD_PGREP="$pattern"
 }
 
 # Infer identity when .agentstack.env is missing (template repo or legacy clone).
@@ -44,8 +56,7 @@ agentstack_infer_config() {
   fi
 
   if [[ -n "$canonical" && -f "${canonical}/.agentstack.env" ]]; then
-    # shellcheck source=/dev/null
-    source "${canonical}/.agentstack.env"
+    _agentstack_source_env "${canonical}/.agentstack.env"
     AGENTSTACK_HOST_ROOT="$dir"
     AGENTSTACK_CONFIG_FILE="${canonical}/.agentstack.env"
     CANONICAL_LOCAL_REPO="$(readlink -f "$canonical")"
@@ -54,8 +65,7 @@ agentstack_infer_config() {
 
   env_file="${dir}/.agentstack.env"
   if [[ -f "$env_file" ]]; then
-    # shellcheck source=/dev/null
-    source "$env_file"
+    _agentstack_source_env "$env_file"
     AGENTSTACK_HOST_ROOT="$dir"
     AGENTSTACK_CONFIG_FILE="$env_file"
     return 0

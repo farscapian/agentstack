@@ -2621,7 +2621,6 @@ ask_discover() {
 _ask_up_trim_load_env() {
   local canonical="$1" env_file="${canonical}/.agentstack.env"
   PROJECT_NAME="$(basename "$canonical")"
-  ACTIVE_GUARD_PGREP=""
   AGENTSTACK_CLONE_ARCHIVE_DIR=""
   # Reset all to empty before sourcing so a value from one consumer's env file
   # does not leak to the next consumer in the ask publish loop. The default (on)
@@ -2632,8 +2631,11 @@ _ask_up_trim_load_env() {
   ASS_PUBLISH_AUTOTRIM=""
   ASS_UP_ALL_AUTOTRIM=""
   [[ -f "$env_file" ]] || return 0
+  # Skip ACTIVE_GUARD_PGREP: an unquoted pattern such as consumer_repo (build|flash)
+  # is a syntax error that drops every later line. _ask_guard_active_sessions
+  # reads it with sed instead.
   # shellcheck source=/dev/null
-  source "$env_file"
+  source <(grep -v '^[[:space:]]*ACTIVE_GUARD_PGREP=' "$env_file")
   return 0
 }
 
@@ -2650,12 +2652,10 @@ _ask_up_trim_autotrim_enabled() {
 _ask_up_trim_guard() {
   local canonical="$1" name="$2"
   _ask_up_trim_load_env "$canonical" || return 1
-  if [[ -n "${ACTIVE_GUARD_PGREP:-}" ]] \
-     && pgrep -af "$ACTIVE_GUARD_PGREP" >/dev/null 2>&1; then
+  if ! _ask_guard_active_sessions "$canonical"; then
     echo "ask up trim: ${name} CLI active (ACTIVE_GUARD_PGREP) -- skipping" >&2
     return 2
   fi
-  _ask_guard_active_sessions "$canonical" || return 2
 }
 
 _ask_up_trim_clone_mtime() {
