@@ -108,7 +108,7 @@ main() {
     new)      cmd_new "$@" ;;
     publish)  cmd_publish "$@" ;;
     status)
-      _agentstack_err "agentstack status has been merged: use 'agentstack list' (add --remotes for origin and other remotes)"
+      _agentstack_err "Command not found."
       return 1
       ;;
     sync)     cmd_sync "$@" ;;

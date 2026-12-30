@@ -210,7 +210,7 @@ one that points back at canonical itself (`local-sync`). It also prints a table 
 canonical `main` vs each remote's `main`. If a fetch fails, the row says so and the
 counts come from the last successful fetch (`?` when there was none).
 
-`agentstack status` was merged into this command and now only prints a pointer to it.
+`agentstack status` was merged into this command; running it now fails with "Command not found."
 
 ## agentstack sync all (align clones to canonical)
 
